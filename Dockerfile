@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 FROM python:3.11-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /usr/local/bin/uv
@@ -9,7 +9,7 @@ ENV UV_COMPILE_BYTECODE=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml uv.lock README.md README.es.md LICENSE.md ./
+COPY pyproject.toml uv.lock README.md README.es.md LICENSE ./
 RUN uv sync --frozen --no-dev --no-install-project
 
 COPY Resources ./Resources

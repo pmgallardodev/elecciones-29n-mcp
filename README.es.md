@@ -10,7 +10,7 @@ Un servidor del [Model Context Protocol](https://modelcontextprotocol.io) para l
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-6E56CF)](https://modelcontextprotocol.io)
 ![Transport](https://img.shields.io/badge/transport-stdio%20%7C%20Streamable%20HTTP-0A7EA4)
-[![License: EUPL 1.2](https://img.shields.io/badge/license-EUPL%201.2-blue.svg)](LICENSE.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Read-only](https://img.shields.io/badge/tools-read--only-lightgrey.svg)
 
 [Inicio rápido](#inicio-rápido) ·
@@ -440,4 +440,4 @@ que añadir o actualizar los docstrings de las herramientas (las descripciones q
 
 ## Licencia
 
-El código de este proyecto se distribuye bajo la [Licencia Pública de la Unión Europea v. 1.2 (EUPL-1.2)](LICENSE.md).
+El código de este proyecto se distribuye bajo la [licencia MIT](LICENSE).

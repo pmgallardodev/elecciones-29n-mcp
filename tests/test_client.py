@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Unit tests for elecciones29n_mcp.client (headers, retries, caching and error messages).
 
 No real network is used: the HTTP layer is an httpx.MockTransport serving queued outcomes.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """MCP server for the official results of Spain's general election of 29 November 2026.
 
 Entry point of the package. The server logic is split into modules:

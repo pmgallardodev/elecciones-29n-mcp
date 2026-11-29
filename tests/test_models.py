@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Unit tests for the Pydantic input and output models of the tools."""
 
 import pytest

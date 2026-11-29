@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Tests of the environment configuration (each read in a fresh interpreter)."""
 
 import os

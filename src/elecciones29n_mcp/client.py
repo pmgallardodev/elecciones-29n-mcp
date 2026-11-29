@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """HTTP client for the 29N results API (Ministerio del Interior results website)."""
 
 import asyncio

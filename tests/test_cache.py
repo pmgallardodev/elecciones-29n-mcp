@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Unit tests for elecciones29n_mcp.cache.TTLCache (time is simulated, no sleeping)."""
 
 from elecciones29n_mcp.cache import TTLCache

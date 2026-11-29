@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Configuration and shared constants for the elecciones29n MCP server."""
 
 import importlib.resources

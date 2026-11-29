@@ -10,7 +10,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for the publi
 [![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![MCP](https://img.shields.io/badge/MCP-2026--07--28-6E56CF)](https://modelcontextprotocol.io)
 ![Transport](https://img.shields.io/badge/transport-stdio%20%7C%20Streamable%20HTTP-0A7EA4)
-[![License: EUPL 1.2](https://img.shields.io/badge/license-EUPL%201.2-blue.svg)](LICENSE.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Read-only](https://img.shields.io/badge/tools-read--only-lightgrey.svg)
 
 [Quick start](#quick-start) ·
@@ -439,4 +439,4 @@ docstrings (the descriptions that the assistant reads) should be added or update
 
 ## Licensing
 
-The code of this project is licensed under the [European Union Public Licence v. 1.2 (EUPL-1.2)](LICENSE.md).
+The code of this project is licensed under the [MIT License](LICENSE).

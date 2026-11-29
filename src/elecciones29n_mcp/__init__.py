@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """elecciones29n-mcp - MCP server for the official results of Spain's 29N general election."""
 
 __version__ = "0.1.0"

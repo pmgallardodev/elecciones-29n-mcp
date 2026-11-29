@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Pytest configuration: makes the package under src/ importable without installing it
 and exposes the trimmed live API samples stored in tests/fixtures/."""
 

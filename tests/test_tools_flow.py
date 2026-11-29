@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Flow tests of the five tools with a fake results API (no network).
 
 The fake API serves the trimmed live samples of tests/fixtures/ at the paths

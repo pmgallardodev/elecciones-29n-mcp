@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Pydantic v2 models of the elecciones29n MCP tools.
 
 Input models use strict constraints (lengths, patterns, enums, forbidden extra

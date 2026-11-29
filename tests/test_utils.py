@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Unit tests for elecciones29n_mcp.utils (search, value selection and normalizers).
 
 Inputs are the trimmed live samples in tests/fixtures/ (fetched during phase 1, so

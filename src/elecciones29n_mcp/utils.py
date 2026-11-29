@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: EUPL-1.2
+# SPDX-License-Identifier: MIT
 """Domain helpers over the raw results API payloads.
 
 - Tolerant search of territories in the nomenclator (accent, case and word-order
