@@ -597,3 +597,23 @@ def test_tally_never_counts_placeholder_codes(load_fixture, congreso, parties):
     entries = build_winners(mapa, "pro", parties, 2, congreso)
     assert entries[0].winner is None
     assert tally_winners(entries) == []
+
+
+def test_last_seat_duel_of_a_constituency(load_fixture, parties):
+    # A Coruña (Congreso) live sample: BNG holds the last seat and VOX lacks 1328 votes (0.45 %).
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope.get("escrutinioAnt"), "pro", parties, elec=2)
+    last = count.last_seat
+    assert (last.holder.code, last.holder.seats, last.holder.votes, last.holder.votes_pct) == ("54", 3, 78437, 27.11)
+    assert (last.challenger.code, last.challenger.seats, last.challenger.votes) == ("6", 0, 24818)
+    assert (last.challenger_votes_short, last.challenger_pct_short) == (1328, 0.45)
+
+
+def test_last_seat_is_null_without_the_duel_markers(load_fixture, parties):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert count.last_seat is None
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    scope["escrutinio"]["partidoUltimoEscano"] = None
+    scope["escrutinio"]["partidoCercano"] = None
+    assert build_count(scope["escrutinio"], None, "pro", parties, elec=2).last_seat is None

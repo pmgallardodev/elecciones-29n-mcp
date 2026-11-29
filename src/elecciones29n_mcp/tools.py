@@ -633,6 +633,9 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       'seats_at_stake', 'parties' (code, acronym, name, color, votes, votes_pct, seats and the
       2023 counterpart with deltas), 'candidates' (Senado: votes and elected flag), 'previous'
       totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
+      'last_seat' (Congreso provinces, as the website publishes it): 'holder' (candidacy that
+      wins the last seat), 'challenger' (closest candidacy to it) and 'challenger_votes_short' /
+      'challenger_pct_short' (votes and points it lacks); null when not published.
     - children / children_total / children_truncated: per-child summary when 'children_level'
       was given: turnout, or count progress ('census_counted_pct' = share of the census counted,
       'polling_stations_counted_pct' = share of polling stations counted, when reported) and

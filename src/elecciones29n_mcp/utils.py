@@ -24,6 +24,7 @@ from .models import (
     CountInfo,
     CountTotals,
     DataVersions,
+    LastSeat,
     LevelInfo,
     PartyBrief,
     PartyComparison,
@@ -655,6 +656,22 @@ def _elected(cargo: Any, source: str, started: bool) -> Optional[bool]:
     return cargo if isinstance(cargo, bool) else None
 
 
+def _last_seat(escrutinio: dict, source: str, parties: PartyCatalog, elec: int) -> Optional[LastSeat]:
+    """Last-seat duel ('partidoUltimoEscano' and 'partidoCercano'), or None when not published."""
+    holder = escrutinio.get("partidoUltimoEscano")
+    challenger = escrutinio.get("partidoCercano")
+    holder = holder if isinstance(holder, dict) and is_current_party_code(holder.get("codigo")) else None
+    challenger = challenger if isinstance(challenger, dict) and is_current_party_code(challenger.get("codigo")) else None
+    if holder is None and challenger is None:
+        return None
+    return LastSeat(
+        holder=_brief(holder, source, parties, elec) if holder else None,
+        challenger=_brief(challenger, source, parties, elec) if challenger else None,
+        challenger_votes_short=_num(challenger.get("votosFaltantes"), source) if challenger else None,
+        challenger_pct_short=_pct(challenger.get("porcentajeFaltante"), source) if challenger else None,
+    )
+
+
 def build_count(
     escrutinio: Any,
     previous: Any,
@@ -754,6 +771,7 @@ def build_count(
         previous=previous_count,
         change_vs_previous=change,
         withdrawn_previous=withdrawn,
+        last_seat=_last_seat(escrutinio, source, parties, elec) if started else None,
     )
 
 

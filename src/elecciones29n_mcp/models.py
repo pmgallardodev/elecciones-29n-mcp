@@ -525,6 +525,31 @@ class PreviousCount(CountTotals):
     )
 
 
+class PartyBrief(PartyInfo):
+    """Leading or winning candidacy of a territory."""
+
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    seats: Optional[int] = None
+
+
+class LastSeat(BaseModel):
+    """Duel for the last seat of a constituency, as published by the website."""
+
+    holder: Optional[PartyBrief] = Field(
+        default=None, description="Candidacy that wins the last seat at stake (partidoUltimoEscano)."
+    )
+    challenger: Optional[PartyBrief] = Field(
+        default=None, description="Closest candidacy to taking that seat (partidoCercano)."
+    )
+    challenger_votes_short: Optional[int] = Field(
+        default=None, description="Votes the challenger lacks to take the last seat (votosFaltantes)."
+    )
+    challenger_pct_short: Optional[float] = Field(
+        default=None, description="Percentage points the challenger lacks (porcentajeFaltante)."
+    )
+
+
 class CountInfo(CountTotals):
     """Vote count (scrutiny) of the territory.
 
@@ -555,14 +580,13 @@ class CountInfo(CountTotals):
         default_factory=list,
         description="Candidacies of the previous election with no counterpart running in this one.",
     )
-
-
-class PartyBrief(PartyInfo):
-    """Leading or winning candidacy of a territory."""
-
-    votes: Optional[int] = None
-    votes_pct: Optional[float] = None
-    seats: Optional[int] = None
+    last_seat: Optional[LastSeat] = Field(
+        default=None,
+        description=(
+            "Who holds the last seat and how many votes the closest challenger lacks to take it. "
+            "Only constituencies that publish it (Congreso provinces); None otherwise or before counting."
+        ),
+    )
 
 
 WinnerBasis = Literal["official", "inferred_leader", "tie", "no_party_data", "not_started"]
