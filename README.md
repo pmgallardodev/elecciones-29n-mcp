@@ -325,7 +325,7 @@ The server exposes seven read-only tools. It is stateless: the tools are chained
 | Step | Tool | Description |
 | --- | --- | --- |
 | 1 | `elecciones29n_get_status` | Publication status: current phase (0 constitution, 1 turnout, 2 count), turnout update announced by the configuration (indicative), active data source (`pro` provisional or `def` definitive), whether tally sheets are published, official alert and data versions. Takes no arguments. |
-| 2 | `elecciones29n_search_scopes` | Finds territories (scopes) by name or official territory code, ignoring accents, case and word order. Returns `scope_id`, `code`, level, `parents` (to tell homonyms apart), `child_levels` and the official page. With `level=110` it finds polling places. |
+| 2 | `elecciones29n_search_scopes` | Finds territories (scopes) by name or official territory code, ignoring accents, case and word order. Returns `scope_id`, `code`, level, `parents` (to tell homonyms apart), `child_levels` and the official page. With `level=110` it finds polling places; with `parent_scope_id` (a municipality) and `level=110` it lists the polling places of that municipality (`polling_places` gives how many it has). |
 | 3 | `elecciones29n_get_scope_results` | Results of one territory: polling stations constituted, turnout updates compared with 2023 and, from phase 2, vote totals, parties (votes, %, seats, change vs 2023) and Senate candidates. Optionally summarizes every child territory of one level. During the count, constitution and turnout come from the election-day snapshot. |
 | 4 | `elecciones29n_get_winners_map` | The winning or leading candidacy of every child territory of a scope (for example, each province of Spain), with its seats and the share of the census counted, plus a tally per candidacy. Each entry says whether it is the official winner, an inferred leader or a tie. Phase 2 only. |
 | 5 | `elecciones29n_list_parties` | Candidacies of the 29N call (code, acronym, name, color and group), optionally filtered by a word of the name or acronym. |
@@ -336,7 +336,7 @@ Parameters (all inside `params`):
 
 | Tool | Parameters |
 | --- | --- |
-| `elecciones29n_search_scopes` | `queries` (1–15 terms, required), `chamber` (`congreso` default \| `senado`), `level` (number or name, optional), `limit` (1–100, default 20) |
+| `elecciones29n_search_scopes` | `queries` (1–15 terms; required unless `parent_scope_id` is given), `chamber` (`congreso` default \| `senado`), `level` (number or name, optional), `parent_scope_id` (optional: only the territories directly below that scope), `limit` (1–100, default 20) |
 | `elecciones29n_get_scope_results` | `scope_id` (24 hex characters, required), `chamber`, `data_source` (`auto` default \| `pro` \| `def`), `children_level` (number or name, optional), `children_limit` (1–500, default 60) |
 | `elecciones29n_get_winners_map` | `scope_id` (required), `level` (number or name, required; `circunscripciones` for every Senate constituency), `chamber`, `data_source`, `limit` (1–1000, default 200) |
 | `elecciones29n_list_parties` | `chamber`, `query` (optional, up to 100 characters) |

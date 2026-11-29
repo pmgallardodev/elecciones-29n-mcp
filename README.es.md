@@ -325,7 +325,7 @@ El servidor ofrece siete herramientas de solo lectura. No guarda estado: las her
 | Paso | Herramienta | Descripción |
 | --- | --- | --- |
 | 1 | `elecciones29n_get_status` | Estado de la publicación: fase actual (0 constitución, 1 participación, 2 escrutinio), avance de participación anunciado por la configuración (orientativo), origen de datos activo (`pro` provisional o `def` definitivo), si se publican las actas, aviso oficial y versiones de los datos. No recibe argumentos. |
-| 2 | `elecciones29n_search_scopes` | Busca territorios (ámbitos) por nombre o código oficial del territorio, sin distinguir tildes, mayúsculas ni orden de las palabras. Devuelve `scope_id`, `code`, nivel, `parents` (para distinguir homónimos), `child_levels` y la página oficial. Con `level=110` localiza locales electorales. |
+| 2 | `elecciones29n_search_scopes` | Busca territorios (ámbitos) por nombre o código oficial del territorio, sin distinguir tildes, mayúsculas ni orden de las palabras. Devuelve `scope_id`, `code`, nivel, `parents` (para distinguir homónimos), `child_levels` y la página oficial. Con `level=110` localiza locales electorales; con `parent_scope_id` (un municipio) y `level=110` lista los locales electorales de ese municipio (`polling_places` indica cuántos tiene). |
 | 3 | `elecciones29n_get_scope_results` | Resultados de un territorio: mesas constituidas, avances de participación comparados con 2023 y, desde la fase 2, totales de votos, candidaturas (votos, %, escaños, variación respecto a 2023) y candidatos al Senado. Opcionalmente resume cada territorio hijo de un nivel. Durante el escrutinio, la constitución y la participación proceden de los datos de la jornada. |
 | 4 | `elecciones29n_get_winners_map` | La candidatura ganadora o en cabeza de cada territorio hijo de un ámbito (por ejemplo, cada provincia de España), con sus escaños y el porcentaje del censo escrutado, más un recuento por candidatura. Cada entrada indica si es el ganador oficial, un líder calculado o un empate. Solo en la fase 2. |
 | 5 | `elecciones29n_list_parties` | Candidaturas de la convocatoria del 29N (código, siglas, nombre, color y agrupación), con filtro opcional por una palabra del nombre o de las siglas. |
@@ -336,7 +336,7 @@ Parámetros (todos dentro de `params`):
 
 | Herramienta | Parámetros |
 | --- | --- |
-| `elecciones29n_search_scopes` | `queries` (1–15 términos, obligatorio), `chamber` (`congreso` por defecto \| `senado`), `level` (número o nombre, opcional), `limit` (1–100, por defecto 20) |
+| `elecciones29n_search_scopes` | `queries` (1–15 términos; obligatorio salvo que se indique `parent_scope_id`), `chamber` (`congreso` por defecto \| `senado`), `level` (número o nombre, opcional), `parent_scope_id` (opcional: solo los territorios situados directamente debajo de ese ámbito), `limit` (1–100, por defecto 20) |
 | `elecciones29n_get_scope_results` | `scope_id` (24 caracteres hexadecimales, obligatorio), `chamber`, `data_source` (`auto` por defecto \| `pro` \| `def`), `children_level` (número o nombre, opcional), `children_limit` (1–500, por defecto 60) |
 | `elecciones29n_get_winners_map` | `scope_id` (obligatorio), `level` (número o nombre, obligatorio; `circunscripciones` para todas las circunscripciones del Senado), `chamber`, `data_source`, `limit` (1–1000, por defecto 200) |
 | `elecciones29n_list_parties` | `chamber`, `query` (opcional, hasta 100 caracteres) |

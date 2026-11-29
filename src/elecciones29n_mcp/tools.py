@@ -520,14 +520,17 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
     - params.chamber ('congreso' default | 'senado'): the scope tree of that chamber.
     - params.level (optional, number or name): 1 nacional, 20 comunidad, 30 provincia, 70 isla,
       90 municipio, 100 distrito, 110 local.
+    - params.parent_scope_id (optional): only the territories directly below that scope. With a
+      municipality's scope_id and level 110 it lists its polling places; 'queries' may then be
+      omitted. Polling places hang from municipalities, not from municipal districts.
     - params.limit (1-100, default 20).
 
     WHAT IT RETURNS:
     - scopes: matches ordered by exactness and level. Each has 'scope_id' (pass it to the other
       tools), 'code' (official territory code), 'name', 'level'/'level_label', 'parents' (enclosing territories
       from the country down), 'child_levels' (levels accepted as 'children_level' or winners map
-      'level'), 'is_constituency' (electoral constituency of the chamber), 'matched_queries' and
-      'official_url'.
+      'level'), 'polling_places' (number of polling places of a municipality), 'is_constituency'
+      (electoral constituency of the chamber), 'matched_queries' and 'official_url'.
     - total_matches / truncated: refine the terms or add 'level' when truncated.
     - next_step and source.
 
@@ -542,7 +545,15 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
     index = indexes[params.chamber]
     if not len(index):
         raise ToolError("The nomenclator has no territories for this chamber yet. Please try again in a moment.")
-    results, total = index.search(params.queries, level=params.level, limit=params.limit)
+    parent = None
+    if params.parent_scope_id is not None:
+        parent = index.get(params.parent_scope_id)
+        if parent is None:
+            raise ToolError(
+                f"The parent_scope_id '{params.parent_scope_id}' is not a territory of the {params.chamber} "
+                "nomenclator. Use a scope_id returned by 'elecciones29n_search_scopes'."
+            )
+    results, total = index.search(params.queries, level=params.level, limit=params.limit, parent=parent)
     scopes = [
         ScopeMatch(
             scope_id=str(node["c"]),
@@ -552,6 +563,7 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
             level_label=index.level_label(node.get("l")),
             parents=[index.to_ref(p) for p in index.parents(node)],
             child_levels=[index.level_info(lvl) for lvl in index.child_levels(node)],
+            polling_places=len(index.children(node, LOCAL_LEVEL)) or None,
             is_constituency=index.is_constituency(node),
             constituency_relation=constituency_relation(node.get("ic")),
             matched_queries=matched,
@@ -559,7 +571,13 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
         )
         for node, matched in results
     ]
-    if not scopes:
+    if not scopes and parent is not None:
+        step = (
+            f"'{parent.get('n')}' has no territories{' of that level' if params.level is not None else ''} "
+            "directly below it in the nomenclator. Polling places (level 110) hang from the municipality, "
+            "not from municipal districts: use the parent municipality's scope_id (see its 'parents')."
+        )
+    elif not scopes:
         step = (
             "No territory matched. Retry with other spellings, the official or co-official name "
             "(e.g. 'Illes Balears', 'Valencia/València', 'A Coruña') or the official territory code, and "
@@ -572,6 +590,11 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
             "'child_levels' to break it down), or 'elecciones29n_get_winners_map' for the winner of "
             "each child territory."
         )
+        if any(scope.polling_places for scope in scopes):
+            step += (
+                " To list the polling places of a municipality, call 'elecciones29n_search_scopes' again "
+                "with parent_scope_id=<its scope_id> and level=110 (queries are optional)."
+            )
         if any(scope.level == 110 for scope in scopes):
             step += (
                 " For a polling place (level 110), call 'elecciones29n_get_polling_stations' to list its "
@@ -583,6 +606,7 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
         chamber=params.chamber,
         queries=params.queries,
         level=params.level,
+        parent_scope_id=params.parent_scope_id,
         total_matches=total,
         truncated=total > len(scopes),
         scopes=scopes,

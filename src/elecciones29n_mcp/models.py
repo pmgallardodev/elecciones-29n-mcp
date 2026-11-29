@@ -10,7 +10,7 @@ Field values copied from the API (names, acronyms, alerts) stay in Spanish.
 
 from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 # ---------------------------------------------------------------------------
 # Shared types
@@ -106,16 +106,16 @@ class SearchScopesInput(_InputModel):
     """Parameters for finding territories (scopes) in the electoral nomenclator."""
 
     queries: list[QueryTerm] = Field(
-        ...,
+        default_factory=list,
         description=(
-            "Names or official territory codes of the territories to find (1 to 15 terms, searched in ONE call). "
+            "Names or official territory codes of the territories to find (1 to 15 terms, searched in ONE call; "
+            "optional only with 'parent_scope_id'). "
             "Matching ignores accents, case and word order; every word of a term must appear in "
             "the name. Include alternative spellings and official names, e.g. "
             "['Madrid', 'Comunidad de Madrid'], ['A Coruña', 'La Coruña', 'Coruña'], "
             "['Alicante', 'Alacant']. A numeric term matches the official territory code exactly "
             "('28' = province of Madrid, '28079' = city of Madrid)."
         ),
-        min_length=1,
         max_length=15,
     )
     chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
@@ -127,12 +127,26 @@ class SearchScopesInput(_InputModel):
             "Use it to disambiguate homonyms (e.g. 'Madrid' as province vs municipality)."
         ),
     )
+    parent_scope_id: Optional[ScopeId] = Field(
+        default=None,
+        description=(
+            "Optional: only the territories directly below this scope in the nomenclator. With level 110 "
+            "and a municipality's scope_id it lists the polling places of that municipality (queries "
+            "can then be omitted). Polling places hang from municipalities, not from municipal districts."
+        ),
+    )
     limit: int = Field(default=20, ge=1, le=100, description="Maximum number of scopes returned (1-100).")
 
     @field_validator("level")
     @classmethod
     def _normalize_level(cls, value: Optional[LevelValue]) -> Optional[int]:
         return None if value is None else parse_level(value)
+
+    @model_validator(mode="after")
+    def _require_queries_or_parent(self) -> "SearchScopesInput":
+        if not self.queries and self.parent_scope_id is None:
+            raise ValueError("Give at least one term in 'queries', or a 'parent_scope_id' to list its territories.")
+        return self
 
 
 class GetScopeResultsInput(_InputModel):
@@ -348,6 +362,13 @@ class ScopeMatch(BaseModel):
         default_factory=list,
         description="Levels accepted as 'children_level' / winners map 'level' for this scope.",
     )
+    polling_places: Optional[int] = Field(
+        default=None,
+        description=(
+            "Polling places (level 110) directly below this scope in the nomenclator (municipalities); "
+            "list them with 'parent_scope_id'. None when it has none."
+        ),
+    )
     is_constituency: bool = Field(description="Whether it is an electoral constituency of this chamber.")
     constituency_relation: str = Field(
         description="'constituency', 'above' (contains constituencies), 'below' (inside one) or 'unrelated'."
@@ -362,6 +383,7 @@ class SearchScopesOutput(BaseModel):
     chamber: ChamberName
     queries: list[str]
     level: Optional[int] = None
+    parent_scope_id: Optional[str] = None
     total_matches: int
     truncated: bool
     scopes: list[ScopeMatch]

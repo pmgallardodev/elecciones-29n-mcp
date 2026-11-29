@@ -285,6 +285,20 @@ class NomenclatorIndex:
         present = {to_int(h.get("l")) for h in node.get("h") or [] if isinstance(h, dict)}
         return [lvl for lvl in node.get("ma") or [] if isinstance(lvl, int) and lvl in present]
 
+    def children(self, node: dict, level: Optional[int] = None) -> list[dict]:
+        """Direct children of 'node' in its children hierarchy ('h'), optionally of one level."""
+        found = []
+        for hierarchy in node.get("h") or []:
+            if not isinstance(hierarchy, dict):
+                continue
+            if level is not None and to_int(hierarchy.get("l")) != level:
+                continue
+            for idx in hierarchy.get("p") or []:
+                child = self._by_index.get(idx)
+                if child is not None:
+                    found.append(child)
+        return found
+
     def is_constituency(self, node: dict) -> bool:
         return is_constituency_value(node.get("ic"))
 
@@ -323,6 +337,7 @@ class NomenclatorIndex:
         queries: Iterable[str],
         level: Optional[int] = None,
         limit: int = 20,
+        parent: Optional[dict] = None,
     ) -> tuple[list[tuple[dict, list[str]]], int]:
         """Finds scopes matching ANY of the queries.
 
@@ -330,15 +345,25 @@ class NomenclatorIndex:
             queries: Names, official territory codes or scopeIds.
             level: Optional level filter.
             limit: Maximum number of results.
+            parent: Optional scope node: only its direct children are searched, and every
+                one of them matches when no query is given.
 
         Returns:
             (results, total): up to 'limit' (node, matched_queries) pairs ordered by
             exactness, level and name, and the total number of matches.
         """
         best: dict[str, tuple[int, dict, list[str]]] = {}
+        queries = list(queries)
+        allowed = None if parent is None else {str(c["c"]) for c in self.children(parent)}
+        if allowed is not None and not queries:
+            for child in self.children(parent):
+                if level is None or child.get("l") == level:
+                    best[str(child["c"])] = (0, child, [])
         for query in queries:
             for node, score in self._match(query):
                 if level is not None and node.get("l") != level:
+                    continue
+                if allowed is not None and str(node["c"]) not in allowed:
                     continue
                 key = str(node["c"])
                 if key in best:

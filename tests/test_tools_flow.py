@@ -866,3 +866,35 @@ def test_shown_count_is_published(api):
     api.overrides[NIGHT_SPAIN] = _started_night_scope()
     result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
     assert result.website_shows_count is True and result.count_published is True
+
+
+MADRID_CITY = "0000000000000000002ad8b6"
+ARGANZUELA = "0000000000000000a75d2f94"
+
+
+def test_polling_places_of_a_municipality(api):
+    city = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["28079"])))
+    assert city.scopes[0].scope_id == MADRID_CITY and city.scopes[0].polling_places == 2
+    assert "parent_scope_id" in city.next_step
+    listed = run(tools.elecciones29n_search_scopes(SearchScopesInput(parent_scope_id=MADRID_CITY, level="local")))
+    assert listed.parent_scope_id == MADRID_CITY
+    assert sorted(s.name for s in listed.scopes) == ["AGENCIA EMPLEO LOS CARMENES", "C.C. CASA DEL RELOJ-NAVE DE TERNERAS"]
+    assert {s.level for s in listed.scopes} == {110} and listed.total_matches == 2
+    assert "elecciones29n_get_polling_stations" in listed.next_step
+    named = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["reloj"], parent_scope_id=MADRID_CITY)))
+    assert [s.scope_id for s in named.scopes] == [CASA_DEL_RELOJ]
+    # Without a level, every direct child of the municipality is listed (district included).
+    every = run(tools.elecciones29n_search_scopes(SearchScopesInput(parent_scope_id=MADRID_CITY)))
+    assert every.total_matches == 3
+
+
+def test_district_has_no_polling_places_in_the_nomenclator(api):
+    result = run(tools.elecciones29n_search_scopes(SearchScopesInput(parent_scope_id=ARGANZUELA, level=110)))
+    assert result.scopes == []
+    assert "municipality" in result.next_step
+
+
+def test_unknown_parent_scope_is_an_error(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_search_scopes(SearchScopesInput(parent_scope_id="0" * 24)))
+    assert "parent_scope_id" in str(info.value)

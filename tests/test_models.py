@@ -65,6 +65,13 @@ def test_search_rejects_invalid_input(kwargs):
         SearchScopesInput(**kwargs)
 
 
+def test_search_by_parent_needs_no_queries():
+    params = SearchScopesInput(parent_scope_id="0000000000000000002AD8B6", level="local")
+    assert (params.queries, params.parent_scope_id, params.level) == ([], "0000000000000000002ad8b6", 110)
+    with pytest.raises(ValidationError):
+        SearchScopesInput(parent_scope_id="not-a-scope")
+
+
 # ---------------------------------------------------------------------------
 # Scope results / winners / parties
 # ---------------------------------------------------------------------------
