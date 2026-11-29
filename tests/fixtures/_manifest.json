@@ -13,9 +13,23 @@
     "scope_night_top_ganadores_map30.json": "/backend-difu/scope/data/getScopeDataTopPartidosGanadores/00000000000000000000000b/1/2/1/1/30",
     "scope_night_senado_circuns.json": "/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/00000000000000000000000b/2/3/1/1",
     "scope_night_municipio_nomap.json": "/backend-difu/scope/data/getScopeData/0000000000000000002ad8b6/1/2/1/0",
-    "scope_night_senado_provincia_nomap.json": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/2/3/1/0",
-    "scope_count_top_ganadores_ties_map30.json": "/backend-difu/scope/data/getScopeDataTopPartidosGanadores/00000000000000000000000b/1/2/1/1/30 (2026-11-29 night, A CORUÑA and BADAJOZ only, previous-call data removed)",
-    "scope_count_senado_circuns_ties.json": "/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/00000000000000000000000b/2/3/1/1 (2026-11-29 night, Badajoz and A Coruña only, previous-call data removed)",
-    "scope_count_congreso_provincia_nomap.json": "/backend-difu/scope/data/getScopeData/0000000000000000000005fa/1/2/1/0 (2026-11-29 night, A Coruña Congreso; parties and candidacies cut to 4)"
+    "scope_night_senado_provincia_nomap.json": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/2/3/1/0"
+  },
+  "count_samples": {
+    "note": "Election-night samples (2026-11-29), used directly by unit tests; not served by the fake API, since some share a path with the phase-1 samples above.",
+    "files": {
+      "scope_count_top_ganadores_ties_map30.json": {
+        "path": "/backend-difu/scope/data/getScopeDataTopPartidosGanadores/00000000000000000000000b/1/2/1/1/30",
+        "note": "2026-11-29 night, A CORUÑA and BADAJOZ only, previous-call data removed"
+      },
+      "scope_count_senado_circuns_ties.json": {
+        "path": "/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/00000000000000000000000b/2/3/1/1",
+        "note": "2026-11-29 night, Badajoz and A Coruña only, previous-call data removed"
+      },
+      "scope_count_congreso_provincia_nomap.json": {
+        "path": "/backend-difu/scope/data/getScopeData/0000000000000000000005fa/1/2/1/0",
+        "note": "2026-11-29 night, A Coruña Congreso; parties and candidacies cut to 4"
+      }
+    }
   }
 }
