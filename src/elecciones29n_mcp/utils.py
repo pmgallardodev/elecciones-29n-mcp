@@ -14,11 +14,13 @@ LLM decides which territory the user means by reading names and parents.
 import re
 import unicodedata
 from dataclasses import dataclass
-from typing import Any, Iterable, Optional
+from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
 
 from .config import CHAMBERS, CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
 from .models import (
+    ASCENDING_SORT_KEYS,
     CandidateResult,
+    ChildPartyResult,
     ChildSummary,
     ConstitutionInfo,
     CountInfo,
@@ -28,6 +30,7 @@ from .models import (
     LevelInfo,
     PartyBrief,
     PartyComparison,
+    PartyFocus,
     PartyInfo,
     PartyResult,
     PollingStation,
@@ -452,6 +455,44 @@ class PartyCatalog:
             p for p in parties
             if all(w in normalize_text(f"{p.acronym or ''} {p.name or ''}") for w in words)
         ]
+
+    def resolve_group(self, elec: int, call: str, query: str) -> PartyFocus:
+        """Candidacy matching 'query' (code, acronym, or words of the name) with every code of its group.
+
+        Candidacies that run under regional brands share a group (agrupación), as the website
+        aggregates them: 'PSOE' also covers 'PSC' or 'PSdeG-PSOE'. The head of the group (the
+        candidacy whose code is the group code) represents it when it exists.
+
+        Raises:
+            LookupError: With an actionable message when nothing or several groups match.
+        """
+        parties = self._data.get((elec, call), {})
+        text = str(query or "").strip()
+        wanted = normalize_text(text)
+        matched = [parties[text]] if text in parties else []
+        if not matched:
+            matched = [p for p in parties.values() if wanted and normalize_text(p.acronym) == wanted]
+        if not matched:
+            matched = self.search(elec, call, text) if wanted else []
+        if not matched:
+            raise LookupError(
+                f"No candidacy of the {call} call matches '{query}'. Call 'elecciones29n_list_parties' (same "
+                "chamber) to see the acronyms and codes, and pass one of them."
+            )
+        groups: dict[str, list[PartyInfo]] = {}
+        for party in matched:
+            groups.setdefault(party.group or party.code, []).append(party)
+        if len(groups) > 1:
+            options = "; ".join(
+                f"{'/'.join(sorted({p.acronym or p.code for p in members}))} (code {members[0].code})"
+                for members in groups.values()
+            )
+            raise LookupError(f"'{query}' matches several candidacies: {options}. Pass the acronym or code of one.")
+        group, members = next(iter(groups.items()))
+        group_members = [p for p in parties.values() if (p.group or p.code) == group]
+        head = parties.get(group) if group in parties and parties[group] in group_members else members[0]
+        codes = sorted((p.code for p in group_members), key=lambda c: (c != head.code, len(c), c))
+        return PartyFocus(**head.model_dump(), codes=codes)
 
 
 def _party_fields(parties: PartyCatalog, elec: int, call: str, code: Any) -> dict:
@@ -956,6 +997,30 @@ def _child_identity(item: dict, index: NomenclatorIndex) -> dict:
     }
 
 
+def _party_result(
+    rows: list[dict], codes: Optional[Collection[str]], source: str, parties: PartyCatalog, elec: int
+) -> Optional[ChildPartyResult]:
+    """Figures of the first ranked row of a candidacy group ('codes') among 'rows', or None."""
+    if not codes:
+        return None
+    wanted = {str(c) for c in codes}
+    per_candidate = votes_per_candidate(None, elec)
+    for rank, row in enumerate(rows, start=1):
+        code = str(row.get("codigo")).strip()
+        if code not in wanted:
+            continue
+        info = parties.get(elec, CURRENT_CALL, code)
+        return ChildPartyResult(
+            code=code,
+            acronym=info.acronym if info else None,
+            rank=rank,
+            votes=None if per_candidate else _num(row.get("votos"), source),
+            votes_pct=None if per_candidate else _pct(row.get("porcentaje"), source),
+            seats=_num(row.get("cargos"), source),
+        )
+    return None
+
+
 def _map_last_seat(
     escrutinio: dict, source: str, parties: PartyCatalog, elec: int, started: bool
 ) -> Optional[LastSeat]:
@@ -966,9 +1031,18 @@ def _map_last_seat(
 
 
 def build_children(
-    mapa: Any, source: str, parties: PartyCatalog, elec: int, index: NomenclatorIndex
+    mapa: Any,
+    source: str,
+    parties: PartyCatalog,
+    elec: int,
+    index: NomenclatorIndex,
+    party_codes: Optional[Collection[str]] = None,
 ) -> list[ChildSummary]:
-    """Compact summaries of the child territories of a scope ('mapa' list)."""
+    """Compact summaries of the child territories of a scope ('mapa' list).
+
+    With 'party_codes' (a candidacy group, see 'PartyCatalog.resolve_group') every child also
+    carries the figures of that candidacy ('party_result'), when its rows include it.
+    """
     children = []
     for item in mapa or []:
         if not isinstance(item, dict):
@@ -1011,6 +1085,9 @@ def build_children(
                 leading_party=decision.winner if decision else None,
                 leader_basis=decision.basis if decision else None,
                 last_seat=_map_last_seat(escrutinio, source, parties, elec, started),
+                party_result=_party_result(
+                    _ranked_rows(escrutinio.get("partidos"), source), party_codes, source, parties, elec
+                ),
             )
         )
     return children
@@ -1104,7 +1181,12 @@ def _winner_decision(
 
 
 def build_winners(
-    mapa: Any, source: str, parties: PartyCatalog, elec: int, index: NomenclatorIndex
+    mapa: Any,
+    source: str,
+    parties: PartyCatalog,
+    elec: int,
+    index: NomenclatorIndex,
+    party_codes: Optional[Collection[str]] = None,
 ) -> list[WinnerEntry]:
     """Winning candidacy of every child territory (TopPartidosGanadores 'mapa' list).
 
@@ -1140,9 +1222,99 @@ def build_winners(
                 tied_by_votes=decision.tied_votes,
                 tied_by_seats=decision.tied_seats,
                 last_seat=_map_last_seat(escrutinio, source, parties, elec, started),
+                party_result=_party_result(
+                    _ranked_rows(escrutinio.get("partidos"), source), party_codes, source, parties, elec
+                ),
             )
         )
     return entries
+
+
+# ---------------------------------------------------------------------------
+# Ordering of children and winners
+# ---------------------------------------------------------------------------
+
+_Row = TypeVar("_Row", ChildSummary, WinnerEntry)
+
+
+def _last_seat_short(entry: Any) -> Optional[int]:
+    return entry.last_seat.challenger_votes_short if entry.last_seat is not None else None
+
+
+def _party_pct(entry: Any) -> Optional[float]:
+    return entry.party_result.votes_pct if entry.party_result is not None else None
+
+
+CHILD_SORT_VALUES: dict[str, Callable[[ChildSummary], Any]] = {
+    "name": lambda c: normalize_text(c.name),
+    # Night children carry the turnout of the count; day children their latest turnout update.
+    "turnout_pct": lambda c: c.turnout_pct if c.turnout_pct is not None else c.latest_turnout_pct,
+    "delta_turnout_pct": lambda c: c.delta_turnout_pct,
+    "census_counted_pct": lambda c: c.census_counted_pct,
+    "total_votes": lambda c: c.total_votes,
+    "leader_votes_pct": lambda c: c.leading_party.votes_pct if c.leading_party is not None else None,
+    "party_votes_pct": _party_pct,
+    "last_seat_votes_short": _last_seat_short,
+}
+
+WINNER_SORT_VALUES: dict[str, Callable[[WinnerEntry], Any]] = {
+    "name": lambda w: normalize_text(w.name),
+    "census_counted_pct": lambda w: w.census_counted_pct,
+    "turnout_pct": lambda w: w.turnout_pct,
+    "winner_votes_pct": lambda w: w.winner.votes_pct if w.winner is not None else None,
+    "winner_seats": lambda w: w.winner_seats,
+    "party_votes_pct": _party_pct,
+    "last_seat_votes_short": _last_seat_short,
+}
+
+# Why no territory may carry a sort value (used in the error message).
+SORT_VALUE_HINTS = {
+    "turnout_pct": "turnout is published from the first turnout update (day) or once a territory is counted (night)",
+    "delta_turnout_pct": "the change vs 2023 is published once a territory is counted (or its turnout update is out)",
+    "census_counted_pct": "the share counted is published once counting starts",
+    "total_votes": "votes are published once counting starts",
+    "leader_votes_pct": "there is no leader before counting, on a tie, or in the Senado (votes per candidate)",
+    "winner_votes_pct": "there is no winner before counting, on a tie, or in the Senado (votes per candidate)",
+    "winner_seats": "seats are published once counting starts",
+    "party_votes_pct": (
+        "the party has no figures in any territory: the night summary map lists only the top 3 candidacies of "
+        "each territory, and the Senado publishes no party votes"
+    ),
+    "last_seat_votes_short": "only counted Congreso provinces (constituencies) publish the last-seat duel",
+}
+
+
+def default_sort_order(sort_by: str) -> str:
+    """'asc' for names and last-seat margins (closest races first), 'desc' otherwise."""
+    return "asc" if sort_by in ASCENDING_SORT_KEYS else "desc"
+
+
+def _sort_rows(
+    rows: Sequence[_Row], sort_by: str, order: Optional[str], values: dict[str, Callable[[Any], Any]]
+) -> list[_Row]:
+    """Rows ordered by 'sort_by' (stable; rows without the value go last whatever the order).
+
+    Raises:
+        ValueError: When no row carries the value, explaining when it is published.
+    """
+    getter = values[sort_by]
+    present = [r for r in rows if getter(r) is not None]
+    if rows and not present:
+        hint = SORT_VALUE_HINTS.get(sort_by, "it is not published yet")
+        raise ValueError(f"No territory has a value for sort '{sort_by}' yet: {hint}.")
+    missing = [r for r in rows if getter(r) is None]
+    present.sort(key=getter, reverse=(order or default_sort_order(sort_by)) == "desc")
+    return present + missing
+
+
+def sort_children(children: Sequence[ChildSummary], sort_by: str, order: Optional[str] = None) -> list[ChildSummary]:
+    """Children summaries ordered by one of CHILD_SORT_VALUES (see '_sort_rows')."""
+    return _sort_rows(children, sort_by, order, CHILD_SORT_VALUES)
+
+
+def sort_winners(entries: Sequence[WinnerEntry], sort_by: str, order: Optional[str] = None) -> list[WinnerEntry]:
+    """Winners map entries ordered by one of WINNER_SORT_VALUES (see '_sort_rows')."""
+    return _sort_rows(entries, sort_by, order, WINNER_SORT_VALUES)
 
 
 def tally_winners(entries: Iterable[WinnerEntry]) -> list[WinnerTally]:

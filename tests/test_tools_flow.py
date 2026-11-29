@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 import httpx
 import pytest
-from conftest import read_fixture
+from conftest import catalog_payload, read_fixture
 from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
@@ -984,3 +984,74 @@ def test_winners_map_entries_carry_the_last_seat_duel(api):
     coruna = next(t for t in result.territories if t.name == "A CORUÑA")
     assert coruna.last_seat.margin_level == "very_tight" and coruna.last_seat.challenger_votes_short == 839
     assert api.scope_calls() == [WINNERS_SPAIN_30]
+
+
+# ---------------------------------------------------------------------------
+# Children ordering and party focus
+# ---------------------------------------------------------------------------
+
+PARTIES_PATH = "/backend-difu/nomenclator/getPartidosColorAgrup"
+
+
+def _last_seat_winners_map():
+    payload = read_fixture("scope_night_top_ganadores_map30")
+    payload["mapa"] = read_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    return payload
+
+
+def test_scope_children_follow_a_party_sorted_by_its_share(api):
+    api.phase = 2
+    api.overrides[WINNERS_SPAIN_30] = _last_seat_winners_map()
+    api.overrides[PARTIES_PATH] = catalog_payload()
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+        scope_id=SPAIN, children_level=30, children_party="psoe", children_sort_by="party_votes_pct",
+        children_limit=2, data_source="pro",
+    )))
+    assert result.children_party.acronym == "PSOE" and set(result.children_party.codes) == {"1", "54", "68"}
+    assert (result.children_sort_by, result.children_order) == ("party_votes_pct", "desc")
+    # The limit keeps the top N after sorting; the total still counts every child.
+    assert [c.name for c in result.children] == ["ALBACETE", "ARABA/ÁLAVA"]
+    assert (result.children_total, result.children_truncated) == (3, True)
+    assert [(c.party_result.code, c.party_result.rank) for c in result.children] == [("1", 2), ("68", 1)]
+    assert "party_result" in result.next_step and "top 3" in result.next_step
+
+
+def test_children_options_need_children_level_and_party_sorts_need_a_party():
+    with pytest.raises(ValueError) as no_level:
+        GetScopeResultsInput(scope_id=SPAIN, children_party="PP")
+    assert "children_level" in str(no_level.value)
+    with pytest.raises(ValueError) as no_party:
+        GetScopeResultsInput(scope_id=SPAIN, children_level=30, children_sort_by="party_votes_pct")
+    assert "children_party" in str(no_party.value)
+    with pytest.raises(ValueError):
+        GetWinnersMapInput(scope_id=SPAIN, level=30, sort_by="party_votes_pct")
+
+
+def test_unknown_party_fails_before_reading_the_scope(api):
+    api.phase = 2
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(
+            GetScopeResultsInput(scope_id=SPAIN, children_level=30, children_party="Partido Inexistente")))
+    assert "elecciones29n_list_parties" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_sorting_by_a_value_no_child_has_is_a_clear_error(api):
+    api.phase = 2
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+            scope_id=SPAIN, children_level=30, children_sort_by="last_seat_votes_short")))
+    assert "last_seat_votes_short" in str(info.value) and "provinces" in str(info.value)
+
+
+def test_winners_map_sorted_by_closest_last_seat_with_a_party(api):
+    api.phase = 2
+    api.overrides[WINNERS_SPAIN_30] = read_fixture("scope_count_top_ganadores_last_seat_map30")
+    api.overrides[PARTIES_PATH] = catalog_payload()
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(
+        scope_id=SPAIN, level=30, sort_by="last_seat_votes_short", party="PP", limit=2, data_source="pro")))
+    assert [t.name for t in result.territories] == ["A CORUÑA", "ARABA/ÁLAVA"]
+    assert (result.sort_by, result.order, result.party.code) == ("last_seat_votes_short", "asc", "7")
+    assert [t.party_result.rank for t in result.territories] == [1, 3]
+    # The tally still counts every territory, not only the ones shown.
+    assert sum(t.territories_won for t in result.tally) == 3

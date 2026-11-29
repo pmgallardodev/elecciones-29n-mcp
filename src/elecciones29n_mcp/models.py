@@ -54,6 +54,44 @@ PollingStationCode = Annotated[
     StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[0-9]{10}[A-Za-z]$"),
 ]
 LevelValue = Union[int, str]
+# A candidacy given by its code, acronym or words of its name ('PP', 'psoe', '7').
+PartyQuery = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+
+# Sort keys of the children summaries and of the winners map entries.
+ChildSortKey = Literal[
+    "name",
+    "turnout_pct",
+    "delta_turnout_pct",
+    "census_counted_pct",
+    "total_votes",
+    "leader_votes_pct",
+    "party_votes_pct",
+    "last_seat_votes_short",
+]
+WinnerSortKey = Literal[
+    "name",
+    "census_counted_pct",
+    "turnout_pct",
+    "winner_votes_pct",
+    "winner_seats",
+    "party_votes_pct",
+    "last_seat_votes_short",
+]
+SortOrder = Literal["asc", "desc"]
+# Sort keys whose natural order is ascending (alphabetical, closest last-seat races first).
+ASCENDING_SORT_KEYS = frozenset({"name", "last_seat_votes_short"})
+PARTY_SORT_KEYS = frozenset({"party_votes_pct"})
+
+_SORT_ORDER_DESCRIPTION = (
+    "'asc' or 'desc'. Default: 'asc' for 'name' and 'last_seat_votes_short' (closest last-seat races "
+    "first), 'desc' for the rest. Territories without the value always go last."
+)
+_PARTY_DESCRIPTION = (
+    "Optional candidacy to follow in every child territory: its code, acronym or words of its name "
+    "(e.g. 'PP', 'PSOE', 'Vox', '7'). It is resolved with the candidacies catalog and its group "
+    "(agrupación), so regional brands count (PSOE includes PSC, PSdeG-PSOE...). Each territory then "
+    "carries 'party_result' (votes, %, seats and rank there)."
+)
 
 _SCOPE_ID_DESCRIPTION = (
     "24-character hexadecimal scope identifier returned by 'elecciones29n_search_scopes' "
@@ -171,13 +209,43 @@ class GetScopeResultsInput(_InputModel):
         ),
     )
     children_limit: int = Field(
-        default=60, ge=1, le=500, description="Maximum number of child summaries returned (1-500)."
+        default=60,
+        ge=1,
+        le=500,
+        description=(
+            "Maximum number of child summaries returned (1-500). It is applied after 'children_sort_by', "
+            "so with a sort it keeps the top N (e.g. the 5 municipalities with the highest turnout)."
+        ),
     )
+    children_sort_by: Optional[ChildSortKey] = Field(
+        default=None,
+        description=(
+            "Optional order of the children (default: the website order). 'name'; 'turnout_pct' (night "
+            "turnout, or the latest turnout update on election day); 'delta_turnout_pct' (change vs 2023); "
+            "'census_counted_pct'; 'total_votes'; 'leader_votes_pct' (share of the leading candidacy); "
+            "'party_votes_pct' (share of 'children_party', which is then required); "
+            "'last_seat_votes_short' (votes the challenger lacks for the last seat: counted Congreso provinces)."
+        ),
+    )
+    children_order: Optional[SortOrder] = Field(default=None, description=_SORT_ORDER_DESCRIPTION)
+    children_party: Optional[PartyQuery] = Field(default=None, description=_PARTY_DESCRIPTION)
 
     @field_validator("children_level")
     @classmethod
     def _normalize_children_level(cls, value: Optional[LevelValue]) -> Optional[int]:
         return None if value is None else parse_level(value)
+
+    @model_validator(mode="after")
+    def _children_options_need_children(self) -> "GetScopeResultsInput":
+        used = [
+            name for name in ("children_sort_by", "children_order", "children_party")
+            if getattr(self, name) is not None
+        ]
+        if used and self.children_level is None:
+            raise ValueError(f"{', '.join(used)} need 'children_level' (the level of the children to summarize).")
+        if self.children_sort_by in PARTY_SORT_KEYS and self.children_party is None:
+            raise ValueError(f"children_sort_by='{self.children_sort_by}' needs 'children_party' (e.g. 'PP').")
+        return self
 
 
 class GetWinnersMapInput(_InputModel):
@@ -197,12 +265,37 @@ class GetWinnersMapInput(_InputModel):
         default="auto",
         description="'auto' (default, active source), 'pro' (provisional) or 'def' (definitive).",
     )
-    limit: int = Field(default=200, ge=1, le=1000, description="Maximum number of territories returned (1-1000).")
+    limit: int = Field(
+        default=200,
+        ge=1,
+        le=1000,
+        description=(
+            "Maximum number of territories returned (1-1000). It is applied after 'sort_by' (top N); "
+            "'tally' always counts every territory."
+        ),
+    )
+    sort_by: Optional[WinnerSortKey] = Field(
+        default=None,
+        description=(
+            "Optional order of the territories (default: the website order). 'name'; 'census_counted_pct'; "
+            "'turnout_pct'; 'winner_votes_pct'; 'winner_seats'; 'party_votes_pct' (share of 'party', which "
+            "is then required); 'last_seat_votes_short' (votes the challenger lacks for the last seat: "
+            "counted Congreso provinces)."
+        ),
+    )
+    order: Optional[SortOrder] = Field(default=None, description=_SORT_ORDER_DESCRIPTION)
+    party: Optional[PartyQuery] = Field(default=None, description=_PARTY_DESCRIPTION)
 
     @field_validator("level")
     @classmethod
     def _normalize_level(cls, value: LevelValue) -> Union[int, str]:
         return parse_level(value, allow_circunscripciones=True)
+
+    @model_validator(mode="after")
+    def _party_sort_needs_party(self) -> "GetWinnersMapInput":
+        if self.sort_by in PARTY_SORT_KEYS and self.party is None:
+            raise ValueError(f"sort_by='{self.sort_by}' needs 'party' (e.g. 'PP').")
+        return self
 
 
 class GetPollingStationsInput(_InputModel):
@@ -716,6 +809,27 @@ class CountInfo(CountTotals):
 WinnerBasis = Literal["official", "inferred_leader", "tie", "no_party_data", "not_started"]
 
 
+class PartyFocus(PartyInfo):
+    """Candidacy requested with 'party' / 'children_party', resolved with the candidacies catalog."""
+
+    codes: list[str] = Field(
+        description="Codes of every candidacy of its group in this call (regional brands), matched in each territory."
+    )
+
+
+class ChildPartyResult(BaseModel):
+    """Figures of the requested candidacy in one territory."""
+
+    code: str = Field(description="Code of the candidacy of the group that runs in this territory.")
+    acronym: Optional[str] = None
+    rank: Optional[int] = Field(
+        default=None, description="Position among the candidacies of the territory (seats, then votes); 1 = first."
+    )
+    votes: Optional[int] = Field(default=None, description=_SENATE_VOTES_NOTE)
+    votes_pct: Optional[float] = Field(default=None, description=_SENATE_VOTES_NOTE)
+    seats: Optional[int] = None
+
+
 class ChildSummary(BaseModel):
     """Compact summary of a child territory."""
 
@@ -782,6 +896,13 @@ class ChildSummary(BaseModel):
             "night map publishes it (Congreso provinces), once the selected source has counted the child."
         ),
     )
+    party_result: Optional[ChildPartyResult] = Field(
+        default=None,
+        description=(
+            "Figures of 'children_party' in this child. The night summary map lists only the top 3 "
+            "candidacies of each child: None there means the party is not among them (or has no figures yet)."
+        ),
+    )
 
 
 class ScopeResultsOutput(BaseModel):
@@ -798,6 +919,11 @@ class ScopeResultsOutput(BaseModel):
     children_level: Optional[LevelInfo] = None
     children_total: Optional[int] = None
     children_truncated: bool = False
+    children_sort_by: Optional[ChildSortKey] = Field(default=None, description="Order applied to 'children'.")
+    children_order: Optional[SortOrder] = None
+    children_party: Optional[PartyFocus] = Field(
+        default=None, description="Candidacy followed in every child ('party_result'), as resolved from the request."
+    )
     children: list[ChildSummary] = Field(default_factory=list)
     count_published: bool = Field(
         default=False,
@@ -883,6 +1009,13 @@ class WinnerEntry(BaseModel):
             "where the map does not publish it or before the selected source counts it."
         ),
     )
+    party_result: Optional[ChildPartyResult] = Field(
+        default=None,
+        description=(
+            "Figures of 'party' in this territory. The map lists only the top 3 candidacies of each "
+            "territory: None means the party is not among them (or has no figures yet)."
+        ),
+    )
 
 
 class WinnerTally(PartyInfo):
@@ -905,6 +1038,11 @@ class WinnersMapOutput(BaseModel):
     count_started: bool
     total: int
     truncated: bool
+    sort_by: Optional[WinnerSortKey] = Field(default=None, description="Order applied to 'territories'.")
+    order: Optional[SortOrder] = None
+    party: Optional[PartyFocus] = Field(
+        default=None, description="Candidacy followed in every territory ('party_result'), as resolved from the request."
+    )
     territories: list[WinnerEntry] = Field(default_factory=list)
     tally: list[WinnerTally] = Field(default_factory=list, description="Territories won per candidacy.")
     count_published: bool = Field(

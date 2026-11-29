@@ -54,6 +54,7 @@ from .models import (
     GetWinnersMapInput,
     LevelInfo,
     ListPartiesInput,
+    PartyFocus,
     ListPartiesOutput,
     PollingStationsOutput,
     ScopeHeader,
@@ -80,9 +81,12 @@ from .utils import (
     build_winners,
     constituency_relation,
     is_populated_apertura,
+    default_sort_order,
     official_scope_url,
     parse_polling_station_code,
     phase_label,
+    sort_children,
+    sort_winners,
     tally_winners,
     to_int,
 )
@@ -111,6 +115,11 @@ def local_polling_stations_path(scope_id: str, chamber: Chamber) -> str:
 def tally_sheet_path(mesa_code: str, chamber: Chamber) -> str:
     """Path of the tally sheet image of a polling station (identified by its code, not a scopeId)."""
     return f"{_SCOPE_DATA}/getImagen/{mesa_code}/{chamber.elec}"
+
+
+def _is_summary_map(path: str) -> bool:
+    """True for the night winners routes, which list only the top 3 candidacies of each child."""
+    return "TopPartidosGanadores/" in path
 
 
 def winners_path(scope_id: str, chamber: Chamber, level: Any) -> str:
@@ -444,6 +453,41 @@ def _validate_child_level(index: NomenclatorIndex, node: dict, level: int, extra
     )
 
 
+async def _party_focus(config: dict, chamber: Chamber, query: Optional[str]) -> Optional[PartyFocus]:
+    """Candidacy group requested with 'party', resolved before any scope data is read."""
+    if query is None:
+        return None
+    parties = await _load_parties(config)
+    try:
+        return parties.resolve_group(chamber.elec, CURRENT_CALL, query)
+    except LookupError as e:
+        raise ToolError(str(e)) from e
+
+
+def _sorted(rows: list, sorter, sort_by: Optional[str], order: Optional[str]) -> list:
+    """Rows ordered by 'sort_by' (unchanged without it); a key no row carries is a clear error."""
+    if sort_by is None:
+        return rows
+    try:
+        return sorter(rows, sort_by, order)
+    except ValueError as e:
+        raise ToolError(f"{e} Choose another sort key, or call again once it is published.") from e
+
+
+def _party_note(focus: Optional[PartyFocus], where: str, summary_map: bool) -> Optional[str]:
+    """Guidance for the 'party_result' of every territory."""
+    if focus is None:
+        return None
+    label = focus.acronym or focus.code
+    note = f"'party_result' of each {where} gives the figures of {label} (codes {', '.join(focus.codes)}) there"
+    if summary_map:
+        note += (
+            "; the night summary map lists only the top 3 candidacies of each territory, so null means "
+            f"{label} is not among them (or has no figures yet), not zero votes"
+        )
+    return note + "."
+
+
 # ---------------------------------------------------------------------------
 # Tool 1: status (getConfig)
 # ---------------------------------------------------------------------------
@@ -682,7 +726,15 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       'auto' uses the source the website marks as active.
     - params.children_level (optional, number or name): also summarize every child territory of
       that level. It must be one of the scope 'child_levels'.
-    - params.children_limit (1-500, default 60).
+    - params.children_limit (1-500, default 60): applied after the sort, so it keeps the top N.
+    - params.children_sort_by (optional): 'name', 'turnout_pct', 'delta_turnout_pct',
+      'census_counted_pct', 'total_votes', 'leader_votes_pct', 'party_votes_pct' (needs
+      children_party) or 'last_seat_votes_short' (counted Congreso provinces). Children without the
+      value come last; a key no child has yet is an error that says when it is published.
+    - params.children_order ('asc' | 'desc'): default 'asc' for 'name' and 'last_seat_votes_short'
+      (closest last-seat races first), 'desc' otherwise.
+    - params.children_party (optional): code, acronym or name words of a candidacy ('PP', 'PSOE').
+      It is resolved to its group (agrupación), so regional brands count (PSOE includes PSC).
 
     WHAT IT RETURNS:
     - scope: name, official territory code, level, census, polling stations, parents and child_levels.
@@ -713,7 +765,11 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       ('previous_turnout_pct': same time of day on day maps, final 2023 turnout at night;
       'previous_provisional_turnout_pct'; 'delta_turnout_pct') and, for counted Congreso
       provinces, 'last_seat'. Day maps add each child's 'census' and 'polling_stations'; night
-      children are percentage-only (never average them).
+      children are percentage-only (never average them). With children_party every child carries
+      'party_result' (code, acronym, rank, votes, votes_pct, seats); the night summary map lists only
+      the top 3 candidacies of each child, so null there means 'not among them', not zero.
+    - children_sort_by / children_order / children_party: the order applied and the resolved
+      candidacy (its 'codes' are every candidacy of its group).
     - website_shows_count: the website 'showEscrutinio' flag; when false the count is returned
       but 'count_published' stays false: do not present it as published.
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
@@ -744,6 +800,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         _validate_child_level(index, node, params.children_level)
 
     chamber = CHAMBERS[params.chamber]
+    focus = await _party_focus(config, chamber, params.children_party)
     ttl = _scope_ttl(config)
     if params.children_level is not None:
         # The website reads the night data of a scope with its children from the winners route.
@@ -834,7 +891,10 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_level = index.level_info(params.children_level)
         if not isinstance(payload.get("mapa"), list):
             raise _unexpected_shape("the child territories of this scope")
-        all_children = build_children(payload.get("mapa"), source, parties, chamber.elec, index)
+        all_children = build_children(
+            payload.get("mapa"), source, parties, chamber.elec, index, party_codes=focus.codes if focus else None
+        )
+        all_children = _sorted(all_children, sort_children, params.children_sort_by, params.children_order)
         children_total = len(all_children)
         children = all_children[: params.children_limit]
 
@@ -903,6 +963,15 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             )
     if params.children_level is not None:
         steps.append("Use the scope_id of any child to drill down.")
+        party_note = _party_note(focus, "child", summary_map=counting and _is_summary_map(path))
+        if party_note:
+            steps.append(party_note)
+        if params.children_sort_by is not None:
+            sort_order = params.children_order or default_sort_order(params.children_sort_by)
+            steps.append(
+                f"Children are sorted by '{params.children_sort_by}' ({sort_order}); children without that value "
+                "come last."
+            )
         if children_total and children_total > len(children):
             steps.append(f"Only {len(children)} of {children_total} children are shown: raise children_limit.")
     elif header.child_levels:
@@ -930,6 +999,12 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_level=children_level,
         children_total=children_total,
         children_truncated=bool(children_total and children_total > len(children)),
+        children_sort_by=params.children_sort_by,
+        children_order=(
+            params.children_order or default_sort_order(params.children_sort_by)
+            if params.children_sort_by is not None else None
+        ),
+        children_party=focus,
         children=children,
         count_published=count_published,
         website_shows_count=shows_count,
@@ -986,7 +1061,12 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
       'child_levels' (e.g. 30 'provincia' for España). For the Senado, 'circunscripciones' returns
       every Senate constituency (provinces and islands); it is only offered on España.
     - params.data_source ('auto' default | 'pro' | 'def').
-    - params.limit (1-1000, default 200).
+    - params.limit (1-1000, default 200): applied after the sort (top N); 'tally' counts all.
+    - params.sort_by (optional): 'name', 'census_counted_pct', 'turnout_pct', 'winner_votes_pct',
+      'winner_seats', 'party_votes_pct' (needs party) or 'last_seat_votes_short'.
+    - params.order ('asc' | 'desc'): default 'asc' for 'name' and 'last_seat_votes_short'.
+    - params.party (optional): candidacy to follow in every territory ('party_result'), resolved
+      to its group (agrupación) like in 'elecciones29n_get_scope_results'.
 
     WHAT IT RETURNS:
     - territories: per child: scope_id, code, name, 'count_started', 'winner_basis' ('official'
@@ -997,7 +1077,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
       not started or tied; for the Senado votes and votes_pct are null, as its votes are cast per
       candidate), 'official_winner', 'inferred_leader', 'winner_seats',
       'seats_at_stake', 'census_counted_pct', 'turnout_pct', the reported ties and 'last_seat'
-      (counted Congreso provinces: holder, challenger, votes/points short and 'margin_level').
+      (counted Congreso provinces: holder, challenger, votes/points short and 'margin_level') and,
+      with 'party', 'party_result' (null when the party is not among the top 3 of the territory).
     - tally: territories won and seats per candidacy, most territories first (ties excluded).
     - count_started, total, truncated, next_step and source.
 
@@ -1038,6 +1119,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         _validate_child_level(index, node, params.level, extra)
         level_label = index.level_label(params.level)
 
+    focus = await _party_focus(config, chamber, params.party)
     scope_ref = index.to_ref(node)
     path = winners_path(params.scope_id, chamber, params.level)
     payload = None
@@ -1053,7 +1135,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         raise _unexpected_shape("the winners map")
     if isinstance(mapa, list):
         parties = await _load_parties(config)
-        entries = build_winners(mapa, source, parties, chamber.elec, index)
+        entries = build_winners(mapa, source, parties, chamber.elec, index, party_codes=focus.codes if focus else None)
     started = any(e.count_started for e in entries)
     lagging = phase != 2 and started
     official_url = _official_url(2 if phase == 2 or lagging else phase, params.chamber, params.scope_id, indexes)
@@ -1083,7 +1165,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
             ),
         )
 
-    shown = entries[: params.limit]
+    sort_order = params.order or default_sort_order(params.sort_by) if params.sort_by is not None else None
+    shown = _sorted(entries, sort_winners, params.sort_by, params.order)[: params.limit]
     if not entries:
         step = "No child territories were returned for this level. Check the scope and level and try again later."
     elif not started:
@@ -1099,6 +1182,13 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
             "the territories won by each candidacy. For seat totals call 'elecciones29n_get_scope_results' "
             "on the parent scope."
         )
+        party_note = _party_note(focus, "territory", summary_map=True)
+        if party_note:
+            step += f" {party_note}"
+        if params.sort_by is not None:
+            step += (
+                f" Territories are sorted by '{params.sort_by}' ({sort_order}); those without that value come last."
+            )
         if len(entries) > len(shown):
             step += f" Only {len(shown)} of {len(entries)} territories are shown: raise 'limit'."
         if lagging:
@@ -1114,6 +1204,9 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         count_started=started,
         total=len(entries),
         truncated=len(entries) > len(shown),
+        sort_by=params.sort_by,
+        order=sort_order,
+        party=focus,
         territories=shown,
         tally=tally_winners(entries),
         count_published=started,

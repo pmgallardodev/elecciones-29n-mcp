@@ -6,6 +6,7 @@ count figures are zero); phase-2 behaviour is tested on copies with injected val
 """
 
 import pytest
+from conftest import EXTRA_CONGRESO_PARTIES, catalog_payload
 
 from elecciones29n_mcp.utils import (
     InvalidConfigError,
@@ -22,6 +23,8 @@ from elecciones29n_mcp.utils import (
     official_scope_url,
     parse_polling_station_code,
     pick,
+    sort_children,
+    sort_winners,
     tally_winners,
 )
 
@@ -807,3 +810,76 @@ def test_senate_national_previous_call_lists_seats_per_candidacy(load_fixture, p
 def test_congreso_has_no_separate_previous_call_table(load_fixture, parties):
     scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
     assert build_count(scope["escrutinio"], scope.get("escrutinioAnt"), "pro", parties, elec=2).previous_call is None
+
+
+# ---------------------------------------------------------------------------
+# Children ordering and party focus
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def full_parties(load_fixture):
+    return PartyCatalog(catalog_payload())
+
+
+def test_party_acronym_resolves_to_its_whole_group(full_parties):
+    focus = full_parties.resolve_group(2, "11-26", "psoe")
+    assert (focus.code, focus.acronym, focus.group) == ("1", "PSOE", "1")
+    assert set(focus.codes) == {"1", "54", "68"}
+    pp = full_parties.resolve_group(2, "11-26", " PP ")
+    assert (pp.code, sorted(pp.codes)) == ("7", ["46", "7"])
+    # A code is matched exactly, then widened to its group as well.
+    assert full_parties.resolve_group(2, "11-26", "54").code == "1"
+    # Words of the name work when no acronym matches.
+    assert full_parties.resolve_group(2, "11-26", "name of vox").codes == ["6"]
+
+
+def test_unknown_or_ambiguous_party_is_explained(load_fixture):
+    catalog = PartyCatalog(catalog_payload({**EXTRA_CONGRESO_PARTIES, "900": ("PSL", "900")}))
+    with pytest.raises(LookupError) as unknown:
+        catalog.resolve_group(2, "11-26", "Partido Inexistente")
+    assert "elecciones29n_list_parties" in str(unknown.value)
+    with pytest.raises(LookupError) as ambiguous:
+        catalog.resolve_group(2, "11-26", "name of ps")
+    assert "PSOE" in str(ambiguous.value) and "PSL" in str(ambiguous.value)
+
+
+def test_children_and_winners_carry_the_requested_party(load_fixture, congreso, full_parties):
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    codes = full_parties.resolve_group(2, "11-26", "PSOE").codes
+    children = {c.name: c for c in build_children(mapa, "pro", full_parties, 2, congreso, party_codes=codes)}
+    coruna = children["A CORUÑA"].party_result
+    assert (coruna.code, coruna.acronym, coruna.rank, coruna.votes, coruna.votes_pct, coruna.seats) == (
+        "54", "PSdeG-PSOE", 2, 139582, 27.3, 3
+    )
+    assert (children["ARABA/ÁLAVA"].party_result.code, children["ARABA/ÁLAVA"].party_result.rank) == ("68", 1)
+    winners = {w.name: w for w in build_winners(mapa, "pro", full_parties, 2, congreso, party_codes=codes)}
+    assert winners["ALBACETE"].party_result.code == "1" and winners["ALBACETE"].party_result.rank == 2
+    # The summary map lists only the top 3 candidacies: a party outside them has no row.
+    vox = full_parties.resolve_group(2, "11-26", "VOX").codes
+    assert build_children(mapa, "pro", full_parties, 2, congreso, party_codes=vox)[0].party_result is None
+    # Without a party nothing is added.
+    assert build_children(mapa, "pro", full_parties, 2, congreso)[0].party_result is None
+
+
+def test_children_sort_puts_missing_values_last_and_rejects_absent_keys(load_fixture, congreso, full_parties):
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    children = build_children(mapa, "pro", full_parties, 2, congreso)
+    by_turnout = sort_children(children, "turnout_pct")
+    assert [c.name for c in by_turnout] == ["ALBACETE", "ARABA/ÁLAVA", "A CORUÑA"]
+    assert [c.name for c in sort_children(children, "turnout_pct", "asc")] == ["A CORUÑA", "ARABA/ÁLAVA", "ALBACETE"]
+    # Closest last-seat races first by default.
+    assert [c.name for c in sort_children(children, "last_seat_votes_short")] == ["A CORUÑA", "ARABA/ÁLAVA", "ALBACETE"]
+    assert [c.name for c in sort_children(children, "name")] == ["A CORUÑA", "ALBACETE", "ARABA/ÁLAVA"]
+    children[0].turnout_pct = None
+    assert sort_children(children, "turnout_pct")[-1].name == "A CORUÑA"
+    before = build_children(load_fixture("scope_night_top_ganadores_map30")["mapa"], "pro", full_parties, 2, congreso)
+    with pytest.raises(ValueError) as info:
+        sort_children(before, "last_seat_votes_short")
+    assert "last_seat_votes_short" in str(info.value)
+
+
+def test_winners_sort_by_winner_share_and_seats(load_fixture, congreso, full_parties):
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    winners = build_winners(mapa, "pro", full_parties, 2, congreso)
+    assert [w.name for w in sort_winners(winners, "winner_votes_pct")] == ["A CORUÑA", "ALBACETE", "ARABA/ÁLAVA"]
+    assert [w.name for w in sort_winners(winners, "winner_seats", "asc")][0] in {"ALBACETE", "ARABA/ÁLAVA"}
