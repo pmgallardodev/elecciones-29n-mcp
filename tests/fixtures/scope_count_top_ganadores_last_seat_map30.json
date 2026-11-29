@@ -1,0 +1,829 @@
+{
+  "mapa": [
+    {
+      "id": {
+        "scopeId": "0000000000000000000005fa",
+        "eleccion": 2
+      },
+      "nombre": "A CORUÑA",
+      "codigo": "15",
+      "envio": 144,
+      "isCircuns": 1,
+      "nivel": 30,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 214937,
+              "def": 214937
+            },
+            "cargos": {
+              "pro": 4,
+              "def": 4
+            },
+            "porcentaje": {
+              "pro": 42.04,
+              "def": 42.04
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "54",
+            "votos": {
+              "pro": 139582,
+              "def": 139582
+            },
+            "cargos": {
+              "pro": 3,
+              "def": 3
+            },
+            "porcentaje": {
+              "pro": 27.3,
+              "def": 27.3
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "56",
+            "votos": {
+              "pro": 92216,
+              "def": 92216
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 18.03,
+              "def": 18.03
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          }
+        ],
+        "votosTotales": {
+          "pro": 516230,
+          "def": 516230
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 70.06,
+          "def": 70.06
+        },
+        "participacion": {
+          "pro": 79.38,
+          "def": 79.38
+        },
+        "escrutinioAnt": [
+          {
+            "convocatoria": "07-23",
+            "votosBlancos": {
+              "pro": 5005,
+              "def": 5197
+            },
+            "votosNulos": {
+              "pro": 5325,
+              "def": 5485
+            },
+            "votosTotales": {
+              "pro": 672772,
+              "def": 683187
+            },
+            "porcVotosBlancos": {
+              "pro": 0.74,
+              "def": 0.76
+            },
+            "porcVotosNulos": {
+              "pro": 0.79,
+              "def": 0.8
+            },
+            "votosPartidos": {
+              "pro": 662442,
+              "def": 672505
+            },
+            "votosValidos": {
+              "pro": 667447,
+              "def": 677702
+            },
+            "abstencion": {
+              "pro": 249591,
+              "def": 402486
+            },
+            "mesasEscrutadas": {
+              "pro": 1544,
+              "def": 1544
+            },
+            "censoNocheEscrutado": null,
+            "participacion": {
+              "pro": 72.94,
+              "def": 62.92
+            },
+            "porcVotosValidos": {
+              "pro": 99.2,
+              "def": 99.19
+            },
+            "porcAbstencion": {
+              "pro": 27.05,
+              "def": 37.07
+            },
+            "porcVotosPartidos": {
+              "pro": 99.25,
+              "def": 99.23
+            },
+            "porcCensoNocheEscrutado": null,
+            "porcMesasEscrutadas": null,
+            "delta": {
+              "abstencion": {
+                "pro": -268468,
+                "def": -268468
+              },
+              "votosBlancos": {
+                "pro": 1477,
+                "def": 1477
+              },
+              "votosValidos": {
+                "pro": -166525,
+                "def": -166525
+              },
+              "votosPartidos": {
+                "pro": -168002,
+                "def": -168002
+              },
+              "votosNulos": {
+                "pro": -432,
+                "def": -432
+              },
+              "votosTotales": {
+                "pro": -166957,
+                "def": -166957
+              },
+              "porcVotosBlancos": {
+                "pro": 0.54,
+                "def": 0.54
+              },
+              "porcVotosValidos": {
+                "pro": -0.17,
+                "def": -0.17
+              },
+              "porcVotosNulos": {
+                "pro": 0.17,
+                "def": 0.17
+              },
+              "porcVotosPartidos": {
+                "pro": -0.54,
+                "def": -0.54
+              },
+              "porcAbstencion": {
+                "pro": -16.46,
+                "def": -16.46
+              },
+              "participacion": {
+                "pro": 16.46,
+                "def": 16.46
+              }
+            },
+            "partidoResto": null,
+            "partidos": null,
+            "candidaturas": null,
+            "cargos": null,
+            "alcaldes": null
+          }
+        ],
+        "partidoGanador": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 4,
+            "def": 4
+          },
+          "votos": {
+            "pro": 214937,
+            "def": 214937
+          },
+          "porcentaje": {
+            "pro": 42.04,
+            "def": 42.04
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": {
+          "siglas": "B.N.G.",
+          "color": null,
+          "codigo": "56",
+          "cargos": {
+            "pro": 1,
+            "def": 1
+          },
+          "nombre": "BLOQUE NACIONALISTA GALEGO",
+          "votos": {
+            "pro": 92216,
+            "def": 92216
+          },
+          "porcentaje": {
+            "pro": 18.03,
+            "def": 18.03
+          },
+          "orden": 6,
+          "votosFaltantes": 839,
+          "porcentajeFaltante": 0.16,
+          "ajuste": 0
+        },
+        "partidoGanadorCargos": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 4,
+            "def": 4
+          },
+          "votos": {
+            "pro": 214937,
+            "def": 214937
+          },
+          "porcentaje": {
+            "pro": 42.04,
+            "def": 42.04
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoUltimoEscano": {
+          "codigo": "54",
+          "cargos": {
+            "pro": 3,
+            "def": 3
+          },
+          "votos": {
+            "pro": 139582,
+            "def": 139582
+          },
+          "porcentaje": {
+            "pro": 27.3,
+            "def": 27.3
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "cargos": 8,
+        "numParEmpatadosVotos": 0,
+        "numParEmpatadosCargos": 1
+      }
+    },
+    {
+      "id": {
+        "scopeId": "0000000000000000000000e6",
+        "eleccion": 2
+      },
+      "nombre": "ALBACETE",
+      "codigo": "02",
+      "envio": 144,
+      "isCircuns": 1,
+      "nivel": 30,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 88757,
+              "def": 88757
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 40.49,
+              "def": 40.49
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "1",
+            "votos": {
+              "pro": 70670,
+              "def": 70670
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 32.24,
+              "def": 32.24
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "6",
+            "votos": {
+              "pro": 45438,
+              "def": 45438
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 20.73,
+              "def": 20.73
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          }
+        ],
+        "votosTotales": {
+          "pro": 222212,
+          "def": 222212
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 90.39,
+          "def": 90.39
+        },
+        "participacion": {
+          "pro": 82.05,
+          "def": 82.05
+        },
+        "escrutinioAnt": [
+          {
+            "convocatoria": "07-23",
+            "votosBlancos": {
+              "pro": 1829,
+              "def": 1834
+            },
+            "votosNulos": {
+              "pro": 2724,
+              "def": 2726
+            },
+            "votosTotales": {
+              "pro": 223127,
+              "def": 223917
+            },
+            "porcVotosBlancos": {
+              "pro": 0.82,
+              "def": 0.82
+            },
+            "porcVotosNulos": {
+              "pro": 1.22,
+              "def": 1.21
+            },
+            "votosPartidos": {
+              "pro": 218574,
+              "def": 219357
+            },
+            "votosValidos": {
+              "pro": 220403,
+              "def": 221191
+            },
+            "abstencion": {
+              "pro": 76814,
+              "def": 84071
+            },
+            "mesasEscrutadas": {
+              "pro": 521,
+              "def": 521
+            },
+            "censoNocheEscrutado": null,
+            "participacion": {
+              "pro": 74.39,
+              "def": 72.7
+            },
+            "porcVotosValidos": {
+              "pro": 98.77,
+              "def": 98.78
+            },
+            "porcAbstencion": {
+              "pro": 25.6,
+              "def": 27.29
+            },
+            "porcVotosPartidos": {
+              "pro": 99.17,
+              "def": 99.17
+            },
+            "porcCensoNocheEscrutado": null,
+            "porcMesasEscrutadas": null,
+            "delta": {
+              "abstencion": {
+                "pro": -35480,
+                "def": -35480
+              },
+              "votosBlancos": {
+                "pro": 1702,
+                "def": 1702
+              },
+              "votosValidos": {
+                "pro": -2031,
+                "def": -2031
+              },
+              "votosPartidos": {
+                "pro": -3733,
+                "def": -3733
+              },
+              "votosNulos": {
+                "pro": 326,
+                "def": 326
+              },
+              "votosTotales": {
+                "pro": -1705,
+                "def": -1705
+              },
+              "porcVotosBlancos": {
+                "pro": 0.79,
+                "def": 0.79
+              },
+              "porcVotosValidos": {
+                "pro": -0.16,
+                "def": -0.16
+              },
+              "porcVotosNulos": {
+                "pro": 0.16,
+                "def": 0.16
+              },
+              "porcVotosPartidos": {
+                "pro": -0.79,
+                "def": -0.79
+              },
+              "porcAbstencion": {
+                "pro": -9.35,
+                "def": -9.35
+              },
+              "participacion": {
+                "pro": 9.35,
+                "def": 9.35
+              }
+            },
+            "partidoResto": null,
+            "partidos": null,
+            "candidaturas": null,
+            "cargos": null,
+            "alcaldes": null
+          }
+        ],
+        "partidoGanador": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 88757,
+            "def": 88757
+          },
+          "porcentaje": {
+            "pro": 40.49,
+            "def": 40.49
+          },
+          "enfrentamiento": null,
+          "orden": 8,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": {
+          "siglas": "PSOE",
+          "color": null,
+          "codigo": "1",
+          "cargos": {
+            "pro": 1,
+            "def": 1
+          },
+          "nombre": "PARTIDO SOCIALISTA OBRERO ESPAÑOL",
+          "votos": {
+            "pro": 70670,
+            "def": 70670
+          },
+          "porcentaje": {
+            "pro": 32.24,
+            "def": 32.24
+          },
+          "orden": 1,
+          "votosFaltantes": 18088,
+          "porcentajeFaltante": 8.25,
+          "ajuste": 2
+        },
+        "partidoGanadorCargos": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 88757,
+            "def": 88757
+          },
+          "porcentaje": {
+            "pro": 40.49,
+            "def": 40.49
+          },
+          "enfrentamiento": null,
+          "orden": 8,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoUltimoEscano": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 88757,
+            "def": 88757
+          },
+          "porcentaje": {
+            "pro": 40.49,
+            "def": 40.49
+          },
+          "enfrentamiento": null,
+          "orden": 8,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "cargos": 4,
+        "numParEmpatadosVotos": 0,
+        "numParEmpatadosCargos": 1
+      }
+    },
+    {
+      "id": {
+        "scopeId": "000000000000000000000082",
+        "eleccion": 2
+      },
+      "nombre": "ARABA/ÁLAVA",
+      "codigo": "01",
+      "envio": 144,
+      "isCircuns": 1,
+      "nivel": 30,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "68",
+            "votos": {
+              "pro": 57175,
+              "def": 57175
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 29.45,
+              "def": 29.45
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "133",
+            "votos": {
+              "pro": 51149,
+              "def": 51149
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 26.35,
+              "def": 26.35
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          },
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 39186,
+              "def": 39186
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 20.19,
+              "def": 20.19
+            },
+            "candidatos": [],
+            "partidosEnfrentamiento": null
+          }
+        ],
+        "votosTotales": {
+          "pro": 195670,
+          "def": 195670
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 95.13,
+          "def": 95.13
+        },
+        "participacion": {
+          "pro": 80.03,
+          "def": 80.03
+        },
+        "escrutinioAnt": [
+          {
+            "convocatoria": "07-23",
+            "votosBlancos": {
+              "pro": 720,
+              "def": 722
+            },
+            "votosNulos": {
+              "pro": 1435,
+              "def": 1431
+            },
+            "votosTotales": {
+              "pro": 169467,
+              "def": 170538
+            },
+            "porcVotosBlancos": {
+              "pro": 0.42,
+              "def": 0.42
+            },
+            "porcVotosNulos": {
+              "pro": 0.84,
+              "def": 0.83
+            },
+            "votosPartidos": {
+              "pro": 167312,
+              "def": 168385
+            },
+            "votosValidos": {
+              "pro": 168032,
+              "def": 169107
+            },
+            "abstencion": {
+              "pro": 82597,
+              "def": 89676
+            },
+            "mesasEscrutadas": {
+              "pro": 427,
+              "def": 427
+            },
+            "censoNocheEscrutado": null,
+            "participacion": {
+              "pro": 67.23,
+              "def": 65.53
+            },
+            "porcVotosValidos": {
+              "pro": 99.15,
+              "def": 99.16
+            },
+            "porcAbstencion": {
+              "pro": 32.76,
+              "def": 34.46
+            },
+            "porcVotosPartidos": {
+              "pro": 99.57,
+              "def": 99.57
+            },
+            "porcCensoNocheEscrutado": null,
+            "porcMesasEscrutadas": null,
+            "delta": {
+              "abstencion": {
+                "pro": -40868,
+                "def": -40868
+              },
+              "votosBlancos": {
+                "pro": 984,
+                "def": 984
+              },
+              "votosValidos": {
+                "pro": 24974,
+                "def": 24974
+              },
+              "votosPartidos": {
+                "pro": 23990,
+                "def": 23990
+              },
+              "votosNulos": {
+                "pro": 158,
+                "def": 158
+              },
+              "votosTotales": {
+                "pro": 25132,
+                "def": 25132
+              },
+              "porcVotosBlancos": {
+                "pro": 0.45,
+                "def": 0.45
+              },
+              "porcVotosValidos": {
+                "pro": 0.02,
+                "def": 0.02
+              },
+              "porcVotosNulos": {
+                "pro": -0.02,
+                "def": -0.02
+              },
+              "porcVotosPartidos": {
+                "pro": -0.45,
+                "def": -0.45
+              },
+              "porcAbstencion": {
+                "pro": -14.5,
+                "def": -14.5
+              },
+              "participacion": {
+                "pro": 14.5,
+                "def": 14.5
+              }
+            },
+            "partidoResto": null,
+            "partidos": null,
+            "candidaturas": null,
+            "cargos": null,
+            "alcaldes": null
+          }
+        ],
+        "partidoGanador": {
+          "codigo": "68",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 57175,
+            "def": 57175
+          },
+          "porcentaje": {
+            "pro": 29.45,
+            "def": 29.45
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": {
+          "siglas": "EAJ-PNV",
+          "color": null,
+          "codigo": "70",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "nombre": "EUZKO ALDERDI JELTZALEA-PARTIDO NACIONALISTA VASCO",
+          "votos": {
+            "pro": 25500,
+            "def": 25500
+          },
+          "porcentaje": {
+            "pro": 13.13,
+            "def": 13.13
+          },
+          "orden": 3,
+          "votosFaltantes": 3088,
+          "porcentajeFaltante": 1.59,
+          "ajuste": 1
+        },
+        "partidoGanadorCargos": {
+          "codigo": "68",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 57175,
+            "def": 57175
+          },
+          "porcentaje": {
+            "pro": 29.45,
+            "def": 29.45
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoUltimoEscano": {
+          "codigo": "68",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": {
+            "pro": 57175,
+            "def": 57175
+          },
+          "porcentaje": {
+            "pro": 29.45,
+            "def": 29.45
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "cargos": 4,
+        "numParEmpatadosVotos": 0,
+        "numParEmpatadosCargos": 1
+      }
+    }
+  ]
+}

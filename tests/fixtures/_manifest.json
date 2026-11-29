@@ -37,6 +37,10 @@
       "scope_count_senado_provincia_nomap.json": {
         "path": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/2/3/1/0",
         "note": "2026-11-29 night, Madrid Senado (flagVotaCandidato true); 3 current rows and 3 previous-call placeholder rows, candidacies cut to 5; previous call with 4 candidacies and 5 candidates"
+      },
+      "scope_count_top_ganadores_last_seat_map30.json": {
+        "path": "/backend-difu/scope/data/getScopeDataTopPartidosGanadores/00000000000000000000000b/1/2/1/1/30",
+        "note": "2026-11-29 night, A CORUÑA, ALBACETE and ARABA/ÁLAVA only (last-seat 'ajuste' 0, 2 and 1); previous-call totals kept, their party and candidate lists removed"
       }
     }
   }

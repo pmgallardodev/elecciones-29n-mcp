@@ -699,14 +699,18 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       no candidacy with 2023, so its 2023 candidacies come in 'previous_unpaired' (no deltas): do not
       call them withdrawn nor match them by name.
       'last_seat' (Congreso provinces, as the website publishes it): 'holder' (candidacy that
-      wins the last seat), 'challenger' (closest candidacy to it) and 'challenger_votes_short' /
-      'challenger_pct_short' (votes and points it lacks); null when not published.
+      wins the last seat), 'challenger' (closest candidacy to it), 'challenger_votes_short' /
+      'challenger_pct_short' (votes and points it lacks) and 'margin_level' (the website rating:
+      'very_tight', 'tight' or 'comfortable'); null when not published.
     - children / children_total / children_truncated: per-child summary when 'children_level'
       was given: turnout, or count progress ('census_counted_pct' = share of the census counted,
       'polling_stations_counted_pct' = share of polling stations counted, when reported) and
       the leading party with 'leader_basis' (same decision as the winners map: official winner,
-      else the leader; none on a tie or without party rows). Day maps add each child's 'census'
-      and 'polling_stations'; night children are percentage-only (never average them).
+      else the leader; none on a tie or without party rows), the 2023 turnout to compare with
+      ('previous_turnout_pct': same time of day on day maps, final 2023 turnout at night;
+      'previous_provisional_turnout_pct'; 'delta_turnout_pct') and, for counted Congreso
+      provinces, 'last_seat'. Day maps add each child's 'census' and 'polling_stations'; night
+      children are percentage-only (never average them).
     - website_shows_count: the website 'showEscrutinio' flag; when false the count is returned
       but 'count_published' stays false: do not present it as published.
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
@@ -983,7 +987,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
       'not_started'), 'winner' (code, acronym, name, color, votes, votes_pct, seats; null while
       not started or tied; for the Senado votes and votes_pct are null, as its votes are cast per
       candidate), 'official_winner', 'inferred_leader', 'winner_seats',
-      'seats_at_stake', 'census_counted_pct', 'turnout_pct' and the reported ties.
+      'seats_at_stake', 'census_counted_pct', 'turnout_pct', the reported ties and 'last_seat'
+      (counted Congreso provinces: holder, challenger, votes/points short and 'margin_level').
     - tally: territories won and seats per candidacy, most territories first (ties excluded).
     - count_started, total, truncated, next_step and source.
 

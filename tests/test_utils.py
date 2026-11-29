@@ -707,3 +707,61 @@ def test_senate_winners_carry_seats_without_votes(load_fixture, senado, parties)
     assert (winner.code, winner.seats, winner.votes, winner.votes_pct) == ("7", 3, None, None)
     children = build_children(mapa, "pro", parties, 3, senado)
     assert children[1].leading_party.votes is None and children[1].leading_party.seats == 3
+
+
+# ---------------------------------------------------------------------------
+# Children: last seat and 2023 turnout from the winners map (live sample of 2026-11-29)
+# ---------------------------------------------------------------------------
+
+
+def test_children_and_winners_carry_the_last_seat_duel(load_fixture, congreso, parties):
+    # The winners map already read for the children gives each province its last-seat duel, and
+    # the website rates its margin with 'ajuste' (0 very tight, 1 tight, 2 comfortable).
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    winners = {w.name: w for w in build_winners(mapa, "pro", parties, 2, congreso)}
+    coruna = winners["A CORUÑA"].last_seat
+    assert (coruna.holder.code, coruna.holder.seats, coruna.challenger.code) == ("54", 3, "56")
+    assert (coruna.challenger_votes_short, coruna.challenger_pct_short, coruna.margin_level) == (
+        839, 0.16, "very_tight"
+    )
+    assert winners["ARABA/ÁLAVA"].last_seat.margin_level == "tight"
+    assert winners["ALBACETE"].last_seat.margin_level == "comfortable"
+    children = {c.name: c for c in build_children(mapa, "pro", parties, 2, congreso)}
+    alava = children["ARABA/ÁLAVA"].last_seat
+    assert (alava.challenger.code, alava.challenger_votes_short, alava.challenger_pct_short) == ("70", 3088, 1.59)
+    assert alava.margin_level == "tight"
+
+
+def test_last_seat_margin_level_of_a_scope_and_unknown_ratings(load_fixture, parties):
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope.get("escrutinioAnt"), "pro", parties, elec=2)
+    assert count.last_seat.margin_level == "very_tight"
+    scope["escrutinio"]["partidoCercano"]["ajuste"] = 7
+    assert build_count(scope["escrutinio"], None, "pro", parties, elec=2).last_seat.margin_level is None
+
+
+def test_last_seat_of_children_waits_for_the_count(load_fixture, congreso, parties):
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    escrutinio = mapa[0]["escrutinio"]
+    for key in ("porcCensoNocheEscrutado", "votosTotales"):
+        escrutinio[key] = {"pro": 0, "def": 0}
+    first = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert first.count_started is False and first.last_seat is None
+    assert build_children(mapa, "pro", parties, 2, congreso)[0].last_seat is None
+
+
+def test_night_children_compare_their_turnout_with_2023(load_fixture, congreso, parties):
+    mapa = load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"]
+    coruna = build_children(mapa, "pro", parties, 2, congreso)[0]
+    # Final 2023 turnout (definitive, with voters abroad), the website delta against it, and the
+    # 2023 election-night figure for a like-for-like comparison.
+    assert (coruna.turnout_pct, coruna.previous_turnout_pct, coruna.delta_turnout_pct) == (79.38, 62.92, 16.46)
+    assert coruna.previous_provisional_turnout_pct == 72.94
+    # Before a child is counted its 2023 turnout is known, but the change is not.
+    before = build_children(load_fixture("scope_night_top_ganadores_map30")["mapa"], "pro", parties, 2, congreso)
+    assert (before[0].previous_turnout_pct, before[0].delta_turnout_pct) == (62.92, None)
+
+
+def test_day_children_report_the_turnout_change_at_the_same_time(load_fixture, congreso, parties):
+    first = build_children(load_fixture("scope_day_provincia_map90")["mapa"], "pro", parties, 2, congreso)[0]
+    assert (first.latest_turnout_pct, first.previous_turnout_pct, first.delta_turnout_pct) == (53.7, 53.96, -0.26)

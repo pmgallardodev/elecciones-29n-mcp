@@ -964,3 +964,12 @@ def test_senate_count_reports_seats_per_party_and_votes_per_candidate(api):
     assert result.count.parties[0].seats == 3 and result.count.parties[0].votes is None
     assert "per candidate" in result.next_step and "count.candidates" in result.next_step
     assert "Report votes, percentages and seats from 'count.parties'" not in result.next_step
+
+
+def test_winners_map_entries_carry_the_last_seat_duel(api):
+    api.phase = 2
+    api.overrides[WINNERS_SPAIN_30] = read_fixture("scope_count_top_ganadores_last_seat_map30")
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30, data_source="pro")))
+    coruna = next(t for t in result.territories if t.name == "A CORUÑA")
+    assert coruna.last_seat.margin_level == "very_tight" and coruna.last_seat.challenger_votes_short == 839
+    assert api.scope_calls() == [WINNERS_SPAIN_30]

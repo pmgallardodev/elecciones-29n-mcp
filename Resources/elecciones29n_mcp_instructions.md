@@ -38,13 +38,19 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
    Give `count.census_counted_pct` (share of the census counted, the website "Totalizado") as the
    headline percentage counted; `count.counted_pct` (share of polling stations) is secondary.
    In Congreso provinces `count.last_seat` gives the duel for the last seat: `holder`, the closest
-   `challenger` and the votes and points it lacks (`challenger_votes_short`, `challenger_pct_short`);
-   it is `null` where the website does not publish it. The website does not publish results per
+   `challenger`, the votes and points it lacks (`challenger_votes_short`, `challenger_pct_short`) and
+   the website rating of that margin (`margin_level`: `very_tight`, `tight` or `comfortable`);
+   it is `null` where the website does not publish it. Night children and winners map entries of
+   Congreso provinces carry the same `last_seat` once counted, so one call answers "where is the
+   last seat closest". The website does not publish results per
    polling place (level 110): the tool answers with an error (HTTP 403, not a User-Agent problem);
    use `elecciones29n_get_polling_stations`, the tally sheets and the municipality results instead.
    Use `children_level` (one of the scope's `child_levels`) to also get a compact summary of
    every child territory. During the count, constitution and turnout come from the election-day
-   snapshot. Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published.
+   snapshot. Each child also gives the 2023 turnout to compare with: `previous_turnout_pct` (the
+   same time of day on day maps; at night the final 2023 turnout, definitive, with voters abroad),
+   `previous_provisional_turnout_pct` (2023 election night, the like-for-like comparison tonight)
+   and `delta_turnout_pct` (the website change against `previous_turnout_pct`). Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published.
 4. **`elecciones29n_get_winners_map`** — the winning party (and its seats) of every child
    territory of a scope: e.g. the winner in each province of Spain. For the Senado, pass
    `level="circunscripciones"` on España to get every Senate constituency. Read `winner_basis`:

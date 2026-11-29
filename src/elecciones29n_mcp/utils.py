@@ -67,6 +67,9 @@ UNKNOWN_ROW_CODE = "9999"
 
 SENATE_ELEC = CHAMBERS["senado"].elec
 
+# How the website rates the last-seat margin ('ajuste' of the closest challenger).
+MARGIN_LEVELS = {0: "very_tight", 1: "tight", 2: "comfortable"}
+
 
 class InvalidConfigError(ValueError):
     """The web configuration lacks a valid phase ('numeroDeFase') or data source ('source')."""
@@ -715,6 +718,7 @@ def _last_seat(
         challenger=_brief(challenger, source, parties, elec, per_candidate) if challenger else None,
         challenger_votes_short=_num(challenger.get("votosFaltantes"), source) if challenger else None,
         challenger_pct_short=_pct(challenger.get("porcentajeFaltante"), source) if challenger else None,
+        margin_level=MARGIN_LEVELS.get(to_int(pick(challenger.get("ajuste"), source))) if challenger else None,
     )
 
 
@@ -889,6 +893,15 @@ def _child_identity(item: dict, index: NomenclatorIndex) -> dict:
     }
 
 
+def _map_last_seat(
+    escrutinio: dict, source: str, parties: PartyCatalog, elec: int, started: bool
+) -> Optional[LastSeat]:
+    """Last-seat duel of a map entry once the selected source has counted it."""
+    if not started or not escrutinio:
+        return None
+    return _last_seat(escrutinio, source, parties, elec, votes_per_candidate(None, elec))
+
+
 def build_children(
     mapa: Any, source: str, parties: PartyCatalog, elec: int, index: NomenclatorIndex
 ) -> list[ChildSummary]:
@@ -903,6 +916,18 @@ def build_children(
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
         census_pct, stations_pct, started = _count_progress(escrutinio, source)
         decision = _winner_decision(escrutinio, source, parties, elec, started) if escrutinio else None
+        previous_pct = provisional_pct = delta_pct = None
+        if latest is not None and latest.previous is not None:
+            # Day maps: 2023 turnout at the same time of day.
+            previous_pct = latest.previous.turnout_pct
+            provisional_pct = latest.previous.provisional_turnout_pct
+            delta_pct = latest.previous.delta_turnout_pct
+        elif turnout is None and (ant := _previous_entry(escrutinio.get("escrutinioAnt"))) is not None:
+            # Night maps carry no turnout updates, only the final 2023 turnout and the website delta.
+            previous_pct = _pct(ant.get("participacion"), BASELINE_SOURCE)
+            provisional_pct = _pct(ant.get("participacion"), "pro")
+            # Before the child is counted the delta is just minus the 2023 figure.
+            delta_pct = _pct((ant.get("delta") or {}).get("participacion"), source) if started else None
         children.append(
             ChildSummary(
                 **_child_identity(item, index),
@@ -912,7 +937,9 @@ def build_children(
                 polling_stations_open_pct=_pct(apertura.get("porcMesasAbiertas"), source),
                 latest_turnout_time=latest.time if latest else None,
                 latest_turnout_pct=latest.turnout_pct if latest else None,
-                previous_turnout_pct=latest.previous.turnout_pct if latest and latest.previous else None,
+                previous_turnout_pct=previous_pct,
+                previous_provisional_turnout_pct=provisional_pct,
+                delta_turnout_pct=delta_pct,
                 seats_at_stake=_num(escrutinio.get("cargos"), source),
                 census_counted_pct=census_pct,
                 polling_stations_counted_pct=stations_pct,
@@ -920,6 +947,7 @@ def build_children(
                 total_votes=_num(escrutinio.get("votosTotales"), source),
                 leading_party=decision.winner if decision else None,
                 leader_basis=decision.basis if decision else None,
+                last_seat=_map_last_seat(escrutinio, source, parties, elec, started),
             )
         )
     return children
@@ -1048,6 +1076,7 @@ def build_winners(
                 turnout_pct=_pct(escrutinio.get("participacion"), source),
                 tied_by_votes=decision.tied_votes,
                 tied_by_seats=decision.tied_seats,
+                last_seat=_map_last_seat(escrutinio, source, parties, elec, started),
             )
         )
     return entries

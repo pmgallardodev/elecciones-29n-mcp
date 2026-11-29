@@ -570,6 +570,9 @@ class PartyBrief(PartyInfo):
     seats: Optional[int] = None
 
 
+MarginLevel = Literal["very_tight", "tight", "comfortable"]
+
+
 class LastSeat(BaseModel):
     """Duel for the last seat of a constituency, as published by the website."""
 
@@ -584,6 +587,13 @@ class LastSeat(BaseModel):
     )
     challenger_pct_short: Optional[float] = Field(
         default=None, description="Percentage points the challenger lacks (porcentajeFaltante)."
+    )
+    margin_level: Optional[MarginLevel] = Field(
+        default=None,
+        description=(
+            "How the website rates that margin ('ajuste' of the challenger): 'very_tight' (0), 'tight' (1) "
+            "or 'comfortable' (2); None when not given or unknown."
+        ),
     )
 
 
@@ -669,7 +679,27 @@ class ChildSummary(BaseModel):
     polling_stations_open_pct: Optional[float] = None
     latest_turnout_time: Optional[str] = None
     latest_turnout_pct: Optional[float] = None
-    previous_turnout_pct: Optional[float] = None
+    previous_turnout_pct: Optional[float] = Field(
+        default=None,
+        description=(
+            "2023 turnout to compare with: on day maps the one at the time of 'latest_turnout_time'; on "
+            "night maps the final 2023 turnout (definitive count, which includes voters abroad)."
+        ),
+    )
+    previous_provisional_turnout_pct: Optional[float] = Field(
+        default=None,
+        description=(
+            "2023 provisional (election night) turnout at the same point: the like-for-like comparison "
+            "for a provisional 'turnout_pct' tonight."
+        ),
+    )
+    delta_turnout_pct: Optional[float] = Field(
+        default=None,
+        description=(
+            "Turnout change against 'previous_turnout_pct', as published by the website (night maps: "
+            "'turnout_pct' minus the definitive 2023 turnout). None until the child is published or counted."
+        ),
+    )
     seats_at_stake: Optional[int] = None
     census_counted_pct: Optional[float] = Field(
         default=None, description="Percentage of the census already counted (porcCensoNocheEscrutado)."
@@ -689,6 +719,13 @@ class ChildSummary(BaseModel):
     )
     leader_basis: Optional[WinnerBasis] = Field(
         default=None, description="Basis of 'leading_party', as 'winner_basis' in the winners map."
+    )
+    last_seat: Optional[LastSeat] = Field(
+        default=None,
+        description=(
+            "Duel for the last seat of the child, as in 'count.last_seat': only constituencies whose "
+            "night map publishes it (Congreso provinces), once the selected source has counted the child."
+        ),
     )
 
 
@@ -783,6 +820,13 @@ class WinnerEntry(BaseModel):
     tied_by_seats: Optional[int] = Field(
         default=None,
         description="Candidacies sharing the most seats as reported by the website (1 = single winner, 2+ = tie).",
+    )
+    last_seat: Optional[LastSeat] = Field(
+        default=None,
+        description=(
+            "Duel for the last seat of the territory, as in 'count.last_seat' (Congreso provinces); None "
+            "where the map does not publish it or before the selected source counts it."
+        ),
     )
 
 
