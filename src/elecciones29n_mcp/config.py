@@ -4,6 +4,7 @@
 import importlib.resources
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 
 # ---------------------------------------------------------------------------
@@ -59,6 +60,11 @@ CATALOG_TTL = 6 * 3600
 CURRENT_CALL = "11-26"
 PREVIOUS_CALL = "07-23"
 ELECTION_DATE = "2026-11-29"
+# From this moment (20:00 Europe/Madrid on election day, when polls close in the
+# peninsula) the night count data is also probed while the website configuration
+# still announces phase 0 or 1, because the configuration can lag behind the data.
+# The first results are usually published from 21:00, when polls close in the Canary Islands.
+COUNT_PROBE_FROM = datetime(2026, 11, 29, 19, 0, tzinfo=timezone.utc)
 
 # scopeId of the whole country (España).
 NATIONAL_SCOPE_ID = "00000000000000000000000b"

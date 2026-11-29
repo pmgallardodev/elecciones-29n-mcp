@@ -36,6 +36,7 @@ from .config import (
     CATALOG_TTL,
     CHAMBERS,
     CONFIG_TTL,
+    COUNT_PROBE_FROM,
     CURRENT_CALL,
     NATIONAL_SCOPE_ID,
     PHASE_MOMENT,
@@ -281,6 +282,38 @@ def _resolve_source(choice: str, status: dict) -> str:
     return status["active_data_source"] if choice == "auto" else choice
 
 
+def _utcnow() -> datetime:
+    """Current UTC time (a function so tests can pin the clock)."""
+    return datetime.now(timezone.utc)
+
+
+def _night_probe_due(phase: int) -> bool:
+    """True when the night count must be probed although the config announces phase 0/1."""
+    return phase in (0, 1) and _utcnow() >= COUNT_PROBE_FROM
+
+
+async def _probe(path: str, ttl: float) -> Any:
+    """Best-effort read (through the same cache) of night data: None if it cannot be read."""
+    try:
+        return await _fetch(path, ttl)
+    except ToolError:
+        return None
+
+
+def _phase_lag_note(status: dict) -> str:
+    return (
+        f"The website configuration still announces phase {status['phase']} ({status['phase_label']}), "
+        "but the selected data source already publishes count figures: they are reported here. "
+        "Call 'elecciones29n_get_status' again shortly; the configuration usually catches up."
+    )
+
+
+COUNT_TIMING = (
+    "Votes are counted after polls close: the first results are usually published from 21:00 "
+    "peninsular time, when polls close in the Canary Islands."
+)
+
+
 def _iso(epoch: float) -> str:
     return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
 
@@ -413,8 +446,9 @@ async def elecciones29n_get_status() -> StatusOutput:
             f"The website configuration announces turnout update {fields['turnout_update']}, but this "
             "number can lag behind the published data. Find the territory with "
             "'elecciones29n_search_scopes', then call 'elecciones29n_get_scope_results' and report the "
-            "turnout of 'turnout.latest_published' (with the 2023 comparison). Votes are not counted "
-            "until phase 2 (polls close at 20:00): do not report party results yet."
+            "turnout of 'turnout.latest_published' (with the 2023 comparison). "
+            f"{COUNT_TIMING} Do not report party results unless 'elecciones29n_get_scope_results' "
+            "returns 'count_published': true (the configuration can lag behind the count)."
         )
     else:
         step = (
@@ -584,7 +618,11 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
 
     OPERATING NOTES:
-    - Never report party results before phase 2 or while 'count.started' is false.
+    - Never report party results while 'count_published' is false or 'count.started' is false.
+    - The website configuration can lag behind the data: from 20:00 on election day, in phases 0/1
+      the night count is also read and returned when the selected source already shows current
+      figures ('count_published' true, 'phase_note' set, 'phase' unchanged). First results are
+      usually published from 21:00 peninsular time (polls close in the Canary Islands).
     - While counting, always say which percentage has been counted and that figures are provisional.
     - Report figures exactly as returned; do not round seats or invent missing values.
     - During the count, constitution and turnout come from the day snapshot published under the
@@ -602,22 +640,43 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
 
     chamber = CHAMBERS[params.chamber]
     ttl = _scope_ttl(config)
-    if phase in (0, 1):
+    if params.children_level is not None:
+        # The website reads the night data of a scope with its children from the winners route.
+        night_path = winners_path(params.scope_id, chamber, params.children_level)
+    else:
+        night_path = scope_data_path(params.scope_id, chamber, PHASE_MOMENT[2])
+    parties = None
+    lagging = False
+    payload = None
+    if _night_probe_due(phase):
+        # The configuration can lag behind the count: read the night data too and use it only
+        # when the selected source shows positive current count figures.
+        probed = await _probe(night_path, ttl)
+        probed_scope = probed.get("scope") if isinstance(probed, dict) else None
+        if isinstance(probed_scope, dict):
+            parties = await _load_parties(config)
+            probed_count = build_count(
+                probed_scope.get("escrutinio"), probed_scope.get("escrutinioAnt"), source, parties, chamber.elec
+            )
+            if probed_count is not None and probed_count.started:
+                lagging = True
+                payload = probed
+    counting = phase == 2 or lagging
+    if counting:
+        path = night_path
+    else:
         # Constitution and turnout (day data) are only published under the Congreso.
         path = scope_data_path(params.scope_id, CHAMBERS["congreso"], PHASE_MOMENT[phase], params.children_level)
-    elif params.children_level is not None:
-        # The website reads the night data of a scope with its children from the winners route.
-        path = winners_path(params.scope_id, chamber, params.children_level)
-    else:
-        path = scope_data_path(params.scope_id, chamber, PHASE_MOMENT[phase])
-    payload = await _fetch(path, ttl)
+    if payload is None:
+        payload = await _fetch(path, ttl)
     scope = payload.get("scope") if isinstance(payload, dict) else None
     if not isinstance(scope, dict):
         raise ToolError(
             "The results website returned no data for this territory yet. Check the phase with "
             "'elecciones29n_get_status' and try again in a few minutes."
         )
-    parties = await _load_parties(config)
+    if parties is None:
+        parties = await _load_parties(config)
 
     header = ScopeHeader(
         scope_id=params.scope_id,
@@ -633,7 +692,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     )
     paths = [path]
     day_unavailable = False
-    if phase in (0, 1):
+    if not counting:
         constitution = build_constitution(scope.get("apertura"), source)
         turnout = build_turnout(scope.get("avances"), source)
     else:
@@ -661,13 +720,16 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_total = len(all_children)
         children = all_children[: params.children_limit]
 
+    count_published = bool(counting and count is not None and count.started)
     steps = []
-    if phase == 0:
+    if lagging:
+        steps.append(_phase_lag_note(status))
+    if not counting and phase == 0:
         steps.append(
             "Report the constitution of polling stations ('constitution'). Turnout updates are published "
             "at 14:00 and 18:00: call 'elecciones29n_get_status' later."
         )
-    elif phase == 1:
+    elif not counting and phase == 1:
         latest = turnout.latest_published if turnout else None
         if latest is not None:
             previous = latest.previous
@@ -678,7 +740,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             steps.append(f"Report the turnout of {latest.turnout_pct}% at {latest.time}{comparison}.")
         else:
             steps.append("No turnout update has been published yet for this territory.")
-        steps.append("Votes are not counted until phase 2 (from 20:00): do not report party results yet.")
+        steps.append(f"{COUNT_TIMING} The count is not published yet: do not report party results yet.")
     elif count is None or not count.started:
         steps.append(
             "The vote count has not started yet for this territory: do not report party results. "
@@ -700,7 +762,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             "To break it down, pass children_level (one of "
             f"{_levels_text(index, index.child_levels(node))}) or call 'elecciones29n_get_winners_map'."
         )
-    if params.chamber == "senado" and phase in (0, 1):
+    if params.chamber == "senado" and not counting:
         steps.append("Polling stations and turnout are common to both chambers and are published under the Congreso.")
     if day_unavailable:
         steps.append(
@@ -721,9 +783,11 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_total=children_total,
         children_truncated=bool(children_total and children_total > len(children)),
         children=children,
+        count_published=count_published,
+        phase_note=_phase_lag_note(status) if lagging else None,
         next_step=" ".join(steps),
         source=_source(
-            _official_url(phase, params.chamber, params.scope_id, indexes),
+            _official_url(2 if counting else phase, params.chamber, params.scope_id, indexes),
             paths,
             phase=phase,
             chamber=params.chamber,
@@ -782,8 +846,10 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     - count_started, total, truncated, next_step and source.
 
     OPERATING NOTES:
-    - Before phase 2 it returns no territories and explains why: winners do not exist until
-      votes are counted. Never infer winners from turnout.
+    - Before the count is published it returns no territories and explains why: winners do not
+      exist until votes are counted. Never infer winners from turnout. From 20:00 on election day
+      the night map is also read in phases 0/1, and returned when the selected source already shows
+      counted territories ('count_published' true, 'phase_note' set, 'phase' unchanged).
     - Seats in 'tally' are the seats won by each territory's winner only, not each party's total:
       use 'elecciones29n_get_scope_results' on the parent scope for national seat totals."""
     _begin_reads()
@@ -817,8 +883,23 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         level_label = index.level_label(params.level)
 
     scope_ref = index.to_ref(node)
-    official_url = _official_url(phase, params.chamber, params.scope_id, indexes)
-    if phase != 2:
+    path = winners_path(params.scope_id, chamber, params.level)
+    payload = None
+    if phase == 2:
+        payload = await _fetch(path, _scope_ttl(config))
+    elif _night_probe_due(phase):
+        # The configuration can lag behind the count: probe the night map (best effort).
+        payload = await _probe(path, _scope_ttl(config))
+    entries = []
+    parties = None
+    if payload is not None:
+        parties = await _load_parties(config)
+        mapa = payload.get("mapa") if isinstance(payload, dict) else None
+        entries = build_winners(mapa, source, parties, chamber.elec, index)
+    started = any(e.count_started for e in entries)
+    lagging = phase != 2 and started
+    official_url = _official_url(2 if phase == 2 or lagging else phase, params.chamber, params.scope_id, indexes)
+    if phase != 2 and not lagging:
         return WinnersMapOutput(
             chamber=params.chamber,
             phase=phase,
@@ -831,20 +912,19 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
             total=0,
             truncated=False,
             next_step=(
-                f"The vote count has not started (current phase: {status['phase_label']}). Winners are "
-                "only published from phase 2, after polls close at 20:00: do not guess them. Use "
-                "'elecciones29n_get_scope_results' for turnout meanwhile and call "
-                "'elecciones29n_get_status' later."
+                f"The vote count has not started (current phase: {status['phase_label']}). {COUNT_TIMING} "
+                "Do not guess winners. Use 'elecciones29n_get_scope_results' for turnout meanwhile and "
+                "call this tool or 'elecciones29n_get_status' again later."
             ),
-            source=_source(official_url, [CONFIG_PATH], phase=phase, chamber=params.chamber, data_source=source),
+            source=_source(
+                official_url,
+                [path] if payload is not None else [CONFIG_PATH],
+                phase=phase,
+                chamber=params.chamber,
+                data_source=source,
+            ),
         )
 
-    path = winners_path(params.scope_id, chamber, params.level)
-    payload = await _fetch(path, _scope_ttl(config))
-    parties = await _load_parties(config)
-    mapa = payload.get("mapa") if isinstance(payload, dict) else None
-    entries = build_winners(mapa, source, parties, chamber.elec, index)
-    started = any(e.count_started for e in entries)
     shown = entries[: params.limit]
     if not entries:
         step = "No child territories were returned for this level. Check the scope and level and try again later."
@@ -862,6 +942,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         )
         if len(entries) > len(shown):
             step += f" Only {len(shown)} of {len(entries)} territories are shown: raise 'limit'."
+        if lagging:
+            step = f"{_phase_lag_note(status)} {step}"
     return WinnersMapOutput(
         chamber=params.chamber,
         phase=phase,
@@ -875,6 +957,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         truncated=len(entries) > len(shown),
         territories=shown,
         tally=tally_winners(entries),
+        count_published=started,
+        phase_note=_phase_lag_note(status) if lagging else None,
         next_step=step,
         source=_source(official_url, [path], phase=phase, chamber=params.chamber, data_source=source),
     )

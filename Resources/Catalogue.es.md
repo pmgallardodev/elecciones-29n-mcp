@@ -49,13 +49,20 @@ La cámara se indica con `chamber`. El valor por defecto es `congreso`.
 
 `elecciones29n_get_status` devuelve la `phase` actual. El servidor lee los datos de esa fase (datos de
 la jornada en las fases 0 y 1, datos de la noche en la fase 2), y sus indicaciones `next_step` piden al
-asistente que no informe de resultados por candidatura antes de la fase 2.
+asistente que no informe de resultados por candidatura antes de que se publique el escrutinio. La
+configuración puede ir por detrás de los datos: desde las 20:00 del día de la elección, mientras siga
+anunciando la fase 0 o 1, `elecciones29n_get_scope_results` y `elecciones29n_get_winners_map` también
+leen los datos de la noche (con la misma caché) y solo devuelven el escrutinio cuando la fuente
+seleccionada muestra cifras actuales positivas (votos, o un porcentaje escrutado de mesas o de censo).
+Esos resultados llevan `count_published: true` y una `phase_note`; `phase` se mantiene tal como la
+anuncia la configuración. Unos datos de la noche a cero (con los datos de 2023 que siempre incluyen) no
+se consideran un escrutinio iniciado.
 
 | `phase` | `phase_label` | Cuándo | Qué se publica | Momento en la API |
 | ---: | --- | --- | --- | ---: |
 | 0 | constitution of polling stations | Mañana de la jornada electoral | Mesas constituidas y suspendidas | 0 (jornada) |
 | 1 | voter turnout updates | Avances a las 14:00 y a las 18:00 | Participación, comparada con la de 2023 a la misma hora | 0 (jornada) |
-| 2 | vote count (scrutiny) | Desde las 20:00, al cierre de las urnas | Votos, porcentajes, escaños, candidatos y ganadores | 1 (noche) |
+| 2 | vote count (scrutiny) | Tras el cierre de las urnas (los primeros resultados suelen llegar desde las 21:00 hora peninsular, al cerrar en Canarias) | Votos, porcentajes, escaños, candidatos y ganadores | 1 (noche) |
 
 - Las fases 0 y 1 son comunes a ambas cámaras y se publican bajo el Congreso. Durante el escrutinio
   (fase 2), `elecciones29n_get_scope_results` sigue leyendo la constitución y la participación de esos
@@ -184,7 +191,7 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Local electoral** (*polling place*) | El edificio que alberga una o varias mesas (nivel 110). |
 | **Constitución de mesas** (*constitution*) | La apertura de las mesas por la mañana (fase 0). |
 | **Avance de participación** (*turnout update*) | La participación publicada durante la jornada, a las 14:00 y a las 18:00 (fase 1). |
-| **Escrutinio** (*count*) | El recuento de votos desde las 20:00 (fase 2). En `count`, `counted_pct` es el porcentaje de mesas escrutadas y `census_counted_pct` el del censo escrutado; las entradas de hijos y del mapa de ganadores indican `census_counted_pct` (y `polling_stations_counted_pct` cuando el mapa lo incluye). |
+| **Escrutinio** (*count*) | El recuento de votos tras el cierre de las urnas (fase 2; los primeros resultados suelen llegar desde las 21:00 hora peninsular). En `count`, `counted_pct` es el porcentaje de mesas escrutadas y `census_counted_pct` el del censo escrutado; las entradas de hijos y del mapa de ganadores indican `census_counted_pct` (y `polling_stations_counted_pct` cuando el mapa lo incluye). |
 | **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso PDF. |
 | **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (empate) o `not_started` (sin escrutar). |
 | **Candidatura retirada** (`withdrawn_previous`) | Una candidatura de 2023 sin equivalente en el 29N (la API la marca con el código `00`). |

@@ -37,6 +37,12 @@ CONFIG_PATH = "/backend-difu/web/getConfig"
 SCOPE_DATA = "/backend-difu/scope/data"
 # Retrieval time reported by the fake API (2026-11-29T20:30:00Z).
 FETCHED_AT = 1_795_984_200.0
+# Wall clock of the tools: election afternoon (17:00 Europe/Madrid), before polls close.
+AFTERNOON = datetime(2026, 11, 29, 16, 0, tzinfo=timezone.utc)
+# Election evening (21:30 Europe/Madrid): the night data is probed even if the config lags.
+EVENING = datetime(2026, 11, 29, 20, 30, tzinfo=timezone.utc)
+NIGHT_SPAIN = f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/1/0"
+WINNERS_SPAIN_30 = f"/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{SPAIN}/1/2/1/1/30"
 
 
 class FakeApi:
@@ -86,6 +92,7 @@ def api(monkeypatch):
     monkeypatch.setattr(tools, "api_get_versioned_timed", fake.get_versioned_timed)
     monkeypatch.setattr(tools, "CATALOGS", tools.CatalogCache())
     monkeypatch.setattr(tools, "TALLY_SHEETS", tools.new_tally_sheet_cache())
+    monkeypatch.setattr(tools, "_utcnow", lambda: AFTERNOON)
     return fake
 
 
@@ -244,10 +251,12 @@ def test_unpublished_scope_data_404_becomes_a_tool_error(api):
 
 
 def test_winners_map_before_the_count_explains_instead_of_inventing(api):
+    # Before polls close the night data is not probed at all (no extra upstream load).
     result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
-    assert result.count_started is False
+    assert result.count_started is False and result.count_published is False
     assert result.territories == [] and result.tally == []
-    assert "not started" in result.next_step
+    assert "not started" in result.next_step and "21:00" in result.next_step
+    assert "20:00" not in result.next_step
     assert api.scope_calls() == []
 
 
@@ -626,3 +635,111 @@ def test_tally_sheet_resource_rejects_invalid_identifiers(api):
     unpublished = run(scenario(TALLY_URI))  # scrutinyRecordsAvailable is false in the fixture
     assert "scrutinyRecordsAvailable" in str(unpublished)
     assert api.scope_calls() == []
+
+
+# ---------------------------------------------------------------------------
+# Config phase lagging behind the published count
+# ---------------------------------------------------------------------------
+
+
+def _started_night_scope(fixture="scope_night_nacional_nomap"):
+    payload = read_fixture(fixture)
+    escrutinio = payload["scope"]["escrutinio"]
+    escrutinio["votosTotales"] = {"pro": 200, "def": 0}
+    escrutinio["mesasEscrutadas"] = {"pro": 3, "def": 0}
+    escrutinio["porcMesasEscrutadas"] = {"pro": 0.01, "def": 0.0}
+    escrutinio["partidos"][1]["votos"] = {"pro": 120, "def": 0}
+    return payload
+
+
+def _started_winners_map():
+    payload = read_fixture("scope_night_top_ganadores_map30")
+    entry = payload["mapa"][0]["escrutinio"]
+    entry["porcCensoNocheEscrutado"] = {"pro": 1.5, "def": 0.0}
+    entry["votosTotales"] = {"pro": 200, "def": 0}
+    entry["partidos"] = [
+        {"codigo": "1", "cargos": {"pro": 0, "def": 0}, "votos": {"pro": 120, "def": 0},
+         "porcentaje": {"pro": 60.0, "def": 0.0}},
+    ]
+    return payload
+
+
+def test_status_and_turnout_guidance_point_to_21h(api):
+    status = run(tools.elecciones29n_get_status())
+    assert "21:00" in status.next_step and "20:00" not in status.next_step
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert "21:00" in result.next_step and "20:00" not in result.next_step
+
+
+def test_scope_results_report_the_count_when_the_config_phase_lags(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    api.overrides[NIGHT_SPAIN] = _started_night_scope()
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.phase == 1  # the phase stays as the config reports it
+    assert result.count_published is True
+    assert result.count.started is True and result.count.total_votes == 200
+    assert result.count.parties[0].votes == 120
+    assert result.turnout.latest_published.turnout_pct is not None  # from the day snapshot
+    assert api.scope_calls() == [NIGHT_SPAIN, f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"]
+    assert result.phase_note and "phase" in result.phase_note
+    assert "do not report party results" not in result.next_step
+    assert result.source.api_endpoints[0].endswith(NIGHT_SPAIN)
+    assert result.source.phase == 1
+
+
+def test_scope_results_ignore_zeroed_night_data_while_the_config_is_in_phase_1(api, monkeypatch):
+    # The pre-count night payload answers 200 with zeros and 2023 data: that is not a started count.
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.count is None and result.count_published is False
+    assert result.phase_note is None
+    assert api.scope_calls() == [NIGHT_SPAIN, f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"]
+    assert "party results" in result.next_step
+
+
+def test_scope_results_fall_back_to_day_data_when_the_night_probe_fails(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    api.failures[NIGHT_SPAIN] = html_error(503)
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.count is None and result.count_published is False
+    assert result.turnout.latest_published is not None
+
+
+def test_scope_results_children_follow_the_lagging_count(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    payload = _started_winners_map()
+    escrutinio = payload["scope"]["escrutinio"]
+    escrutinio["votosTotales"] = {"pro": 200, "def": 0}
+    api.overrides[WINNERS_SPAIN_30] = payload
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN, children_level=30)))
+    assert result.count_published is True
+    assert api.scope_calls() == [WINNERS_SPAIN_30, f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"]
+    assert result.children[0].census_counted_pct == 1.5
+    assert result.children[0].leading_party.acronym == "PSOE"
+
+
+def test_winners_map_reports_the_count_when_the_config_phase_lags(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    api.overrides[WINNERS_SPAIN_30] = _started_winners_map()
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert result.phase == 1
+    assert result.count_started is True and result.count_published is True
+    assert result.territories[0].winner.acronym == "PSOE"
+    assert result.phase_note and "phase" in result.phase_note
+    assert result.source.api_endpoints == [f"{tools.BASE_URL}{WINNERS_SPAIN_30}"]
+
+
+def test_winners_map_with_zeroed_night_data_in_phase_1_reports_no_winners(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert api.scope_calls() == [WINNERS_SPAIN_30]
+    assert result.count_started is False and result.count_published is False
+    assert result.territories == [] and result.tally == []
+    assert "not started" in result.next_step
+
+
+def test_winners_map_night_probe_failure_in_phase_1_is_not_an_error(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    api.failures[WINNERS_SPAIN_30] = html_error(404)
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert result.count_started is False and result.territories == []

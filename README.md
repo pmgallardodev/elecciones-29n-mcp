@@ -37,7 +37,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 | **Protocol** | MCP revision `2026-07-28` (stateless); earlier revisions through the `initialize` handshake |
 | **Authentication** | None, the data is public |
 | **Coverage** | Congreso and Senado: Spain, autonomous communities, provinces, islands, municipalities, municipal districts, polling places and their polling stations (tally sheets as PDF) |
-| **Phases** | Constitution of polling stations, turnout updates (14:00 and 18:00) and vote count (from 20:00) |
+| **Phases** | Constitution of polling stations, turnout updates (14:00 and 18:00) and vote count (after polls close; first results usually from 21:00 peninsular time) |
 | **Language** | Tool descriptions in English; territory and party names in Spanish, as the website publishes them |
 | **Reference** | Chambers, levels, phases and identifiers in the [catalogue](Resources/Catalogue.md) |
 
@@ -376,14 +376,14 @@ The tests use trimmed copies of real responses in `tests/fixtures/`, synthetic p
 | `Error 404` | The data is not published yet for the current phase, or the identifier does not exist. Check the phase with `elecciones29n_get_status` and take `scope_id` from `elecciones29n_search_scopes`. |
 | A response that is not JSON | The website returned an HTML error page, usually for data that is not published yet. Try again later. |
 | Timeouts or `Error 5xx` on election night | The website is under heavy load. The server already retries; try again in a moment. |
-| No party results or empty winners map | Expected before phase 2 (polls close at 20:00) or while `count.started` is `false`. |
+| No party results or empty winners map | Expected before the count is published (first results usually from 21:00 peninsular time, when polls close in the Canary Islands) or while `count.started` is `false`. From 20:00 the tools also read the count data while the configuration still announces phase 1, and set `count_published: true` when it already has figures. |
 | `Unknown scope_id` | The identifier does not belong to the chosen chamber, or was typed by hand. Search again with the same `chamber`. |
 | `incomplete configuration` | The website returned a configuration without a valid phase or data source. It is usually a transient glitch: try again in about 10 seconds. |
 | Polling stations or tally sheets `not published yet` | The website publishes them late (usually after the count), and tally sheets only when `scrutiny_records_available` is `true` in `elecciones29n_get_status`. |
 
 ## Limitations
 
-- **Phases.** Phase 0 publishes the constitution of polling stations, phase 1 the turnout updates (14:00 and 18:00) and phase 2 the vote count. Party results and winners exist only in phase 2.
+- **Phases.** Phase 0 publishes the constitution of polling stations, phase 1 the turnout updates (14:00 and 18:00) and phase 2 the vote count. Party results and winners exist only once the count is published; the configuration can lag behind the data, so `count_published` (with `phase_note`) can be `true` while `phase` is still 1.
 - **Senado before the count.** Polling stations and turnout are common to both chambers and are published only under the Congreso; Senado results start in phase 2.
 - **Provisional vs definitive.** Every figure exists as `pro` (provisional count on election night) and `def` (definitive count, published days later). `data_source="auto"` uses the source the website marks as active. Provisional figures can change.
 - **Turnout update number.** `turnout_update` comes from the website configuration and can lag behind the territory data; `turnout.latest_published` is the update to report.

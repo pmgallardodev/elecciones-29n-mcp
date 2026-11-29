@@ -71,8 +71,15 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 ### Phases (`phase` in the status)
 - **0 — constitution of polling stations** (morning): how many polling stations opened.
 - **1 — voter turnout updates** (14:00 and 18:00): participation so far, compared with 2023.
-- **2 — vote count** (from 20:00): votes, percentages and seats as they are counted.
-  Before phase 2 there are no vote counts: do not report party results.
+- **2 — vote count** (after polls close): votes, percentages and seats as they are counted. The
+  first results are usually published from 21:00 peninsular time, when polls close in the Canary
+  Islands. Before the count there are no vote counts: do not report party results.
+- The website configuration can lag behind the data. From 20:00 on election day, while the
+  configuration still announces phase 0 or 1, `elecciones29n_get_scope_results` and
+  `elecciones29n_get_winners_map` also read the count data and return it only when the selected
+  source shows positive current figures. Then `count_published` is `true` and `phase_note`
+  explains the lag: report those figures as provisional count results, even though `phase` is
+  still 1. With `count_published: false`, do not report party results.
 
 ### Provisional vs definitive data
 Every number exists in two versions: `pro` (provisional count on election night) and `def`

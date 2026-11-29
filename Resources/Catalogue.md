@@ -46,13 +46,19 @@ Pass the chamber as `chamber`. The default is `congreso`.
 
 `elecciones29n_get_status` returns the current `phase`. The server reads the data of that phase (day
 data in phases 0 and 1, night data in phase 2), and its `next_step` hints tell the assistant not to
-report party results before phase 2.
+report party results before the count is published. The configuration can lag behind the data: from
+20:00 on election day, while it still announces phase 0 or 1, `elecciones29n_get_scope_results` and
+`elecciones29n_get_winners_map` also read the night data (through the same cache) and return the count
+only when the selected source shows positive current figures (votes, or a counted share of polling
+stations or census). Such results carry `count_published: true` and a `phase_note`; `phase` stays as
+the configuration reports it. A night payload with zeros (and the 2023 data it always carries) is not
+treated as a started count.
 
 | `phase` | Label | When | What is published | API moment |
 | ---: | --- | --- | --- | ---: |
 | 0 | constitution of polling stations | Morning of election day | Polling stations constituted and suspended | 0 (day) |
 | 1 | voter turnout updates | Updates at 14:00 and 18:00 | Turnout, compared with 2023 at the same time | 0 (day) |
-| 2 | vote count (scrutiny) | From 20:00, when polls close | Votes, percentages, seats, candidates and winners | 1 (night) |
+| 2 | vote count (scrutiny) | After polls close (first results usually from 21:00 peninsular time, when polls close in the Canary Islands) | Votes, percentages, seats, candidates and winners | 1 (night) |
 
 - Phases 0 and 1 are common to both chambers and are published under the Congreso. During the count
   (phase 2), `elecciones29n_get_scope_results` still reads constitution and turnout from that day
@@ -177,7 +183,7 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | **Polling place** (*local electoral*) | The building that hosts one or more polling stations (level 110). |
 | **Constitution** (*constitución de mesas*) | The opening of the polling stations in the morning (phase 0). |
 | **Turnout update** (*avance de participación*) | Turnout published during the day, at 14:00 and 18:00 (phase 1). |
-| **Count** (*escrutinio*) | The counting of votes from 20:00 (phase 2). In `count`, `counted_pct` is the share of polling stations counted and `census_counted_pct` the share of the census counted; children and winners map entries report `census_counted_pct` (and `polling_stations_counted_pct` when the map includes it). |
+| **Count** (*escrutinio*) | The counting of votes after polls close (phase 2; first results usually from 21:00 peninsular time). In `count`, `counted_pct` is the share of polling stations counted and `census_counted_pct` the share of the census counted; children and winners map entries report `census_counted_pct` (and `polling_stations_counted_pct` when the map includes it). |
 | **Tally sheet** (*acta de escrutinio*) | The scanned record that each polling station signs after counting; served as a PDF resource. |
 | **Winner basis** (`winner_basis`) | `official` (marked by the website), `inferred_leader` (most seats, then votes), `tie` or `not_started`. |
 | **Withdrawn candidacy** (`withdrawn_previous`) | A 2023 candidacy with no counterpart running in 29N (the API marks it with code `00`). |

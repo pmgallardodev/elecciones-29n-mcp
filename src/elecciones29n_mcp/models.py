@@ -579,6 +579,17 @@ class ScopeResultsOutput(BaseModel):
     children_total: Optional[int] = None
     children_truncated: bool = False
     children: list[ChildSummary] = Field(default_factory=list)
+    count_published: bool = Field(
+        default=False,
+        description=(
+            "True when the selected data source already publishes current count figures (votes or "
+            "counted share) for this territory. It can be true while 'phase' still announces an "
+            "earlier phase: the website configuration can lag behind the data."
+        ),
+    )
+    phase_note: Optional[str] = Field(
+        default=None, description="Set when the count is published although the configuration announces an earlier phase."
+    )
     next_step: str
     source: SourceAttribution
 
@@ -650,6 +661,16 @@ class WinnersMapOutput(BaseModel):
     truncated: bool
     territories: list[WinnerEntry] = Field(default_factory=list)
     tally: list[WinnerTally] = Field(default_factory=list, description="Territories won per candidacy.")
+    count_published: bool = Field(
+        default=False,
+        description=(
+            "True when the selected data source already publishes count figures for at least one "
+            "territory. It can be true while 'phase' still announces an earlier phase."
+        ),
+    )
+    phase_note: Optional[str] = Field(
+        default=None, description="Set when the count is published although the configuration announces an earlier phase."
+    )
     next_step: str
     source: SourceAttribution
 
