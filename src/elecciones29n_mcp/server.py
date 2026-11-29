@@ -6,7 +6,7 @@ Entry point of the package. The server logic is split into modules:
 - client.py / cache.py: HTTP client for the results API and TTL cache.
 - models.py: Pydantic input and output models of the tools.
 - utils.py: nomenclator search, {pro, def} value selection and payload normalizers.
-- tools.py: the MCP server instance, the instructions resource and the five tools.
+- tools.py: the MCP server instance, the resources and the seven tools.
 
 Available tools (stateless; chain them with the 'scope_id' values they return):
 1. elecciones29n_get_status: current phase, turnout update, data source and versions.
@@ -14,6 +14,9 @@ Available tools (stateless; chain them with the 'scope_id' values they return):
 3. elecciones29n_get_scope_results: constitution, turnout and count results of one territory.
 4. elecciones29n_get_winners_map: winning party of every child territory.
 5. elecciones29n_list_parties: candidacies (name, acronym, color) of the 29N call.
+6. elecciones29n_get_polling_stations: polling stations of one polling place.
+7. elecciones29n_get_tally_sheet: tally sheet metadata of one polling station; the PDF is
+   served by the resource template elecciones29n://tally-sheet/{chamber}/{mesa_code}.
 """
 
 from .config import HTTP_HOST, HTTP_PORT_RAW, MCP_TRANSPORT
@@ -30,7 +33,7 @@ def main() -> None:
     if transport is None:
         raise SystemExit(f"MCP_TRANSPORT='{MCP_TRANSPORT}' is not valid: use 'stdio' or 'http'.")
 
-    # Importing the tools module registers the five tools on 'mcp'. It is imported
+    # Importing the tools module registers the tools and resources on 'mcp'. It is imported
     # here so an invalid transport configuration fails before any tool is built.
     from .tools import mcp
 

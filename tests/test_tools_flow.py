@@ -7,6 +7,9 @@ directly, and also through the MCP SDK in-memory client.
 """
 
 import asyncio
+import base64
+import hashlib
+import json
 from datetime import datetime, timezone
 
 import httpx
@@ -14,12 +17,15 @@ import pytest
 from conftest import read_fixture
 from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.shared.exceptions import MCPError
+from mcp.types import INVALID_PARAMS, CallToolResult
 
 from elecciones29n_mcp import tools
 from elecciones29n_mcp.config import WEB_URL
 from elecciones29n_mcp.models import (
     GetPollingStationsInput,
     GetScopeResultsInput,
+    GetTallySheetInput,
     GetWinnersMapInput,
     ListPartiesInput,
     SearchScopesInput,
@@ -79,6 +85,7 @@ def api(monkeypatch):
     monkeypatch.setattr(tools, "api_get_timed", fake.get_timed)
     monkeypatch.setattr(tools, "api_get_versioned_timed", fake.get_versioned_timed)
     monkeypatch.setattr(tools, "CATALOGS", tools.CatalogCache())
+    monkeypatch.setattr(tools, "TALLY_SHEETS", tools.new_tally_sheet_cache())
     return fake
 
 
@@ -311,11 +318,13 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
         async with Client(tools.mcp) as client:
             listed = await client.list_tools()
             resources = await client.list_resources()
+            templates = await client.list_resource_templates()
             manual = await client.read_resource("elecciones29n://instructions")
-            return listed, resources, manual
+            return listed, resources, templates, manual
 
-    listed, resources, manual = run(scenario())
+    listed, resources, templates, manual = run(scenario())
     by_name = {tool.name: tool for tool in listed.tools}
+    assert len(by_name) == 7
     assert set(by_name) == {
         "elecciones29n_get_status",
         "elecciones29n_search_scopes",
@@ -323,6 +332,7 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
         "elecciones29n_get_winners_map",
         "elecciones29n_list_parties",
         "elecciones29n_get_polling_stations",
+        "elecciones29n_get_tally_sheet",
     }
     for tool in by_name.values():
         assert tool.output_schema is not None
@@ -333,6 +343,9 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
         assert tool.annotations.idempotent_hint is True
         assert tool.annotations.open_world_hint is True
     assert [str(r.uri) for r in resources.resources] == ["elecciones29n://instructions"]
+    assert [(t.uri_template, t.mime_type) for t in templates.resource_templates] == [
+        ("elecciones29n://tally-sheet/{chamber}/{mesa_code}", "application/pdf")
+    ]
     assert "elecciones29n_get_status" in manual.contents[0].text
 
 
@@ -435,7 +448,11 @@ def test_list_results_carry_cache_hints(api):
                 await client.read_resource("elecciones29n://instructions"),
             )
 
-    for result in run(scenario()):
+    async def templates():
+        async with Client(tools.mcp) as client:
+            return await client.list_resource_templates()
+
+    for result in [*run(scenario()), run(templates())]:
         assert result.ttl_ms and result.ttl_ms > 0
         assert result.cache_scope == "public"
 
@@ -489,3 +506,123 @@ def test_unpublished_polling_stations_are_reported_as_not_published(api):
     with pytest.raises(ToolError) as info:
         run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
     assert "not published yet" in str(info.value)
+
+
+# ---------------------------------------------------------------------------
+# Tally sheets (getImagen) and the PDF resource template
+# ---------------------------------------------------------------------------
+
+MESA = "2807903650A"
+IMAGE_PATH = f"{SCOPE_DATA}/getImagen/{MESA}/2"
+TALLY_URI = f"elecciones29n://tally-sheet/congreso/{MESA}"
+
+
+def _tally_payload(**changes):
+    payload = read_fixture("synthetic_tally_sheet")
+    payload.update(changes)
+    return payload
+
+
+def _pdf_bytes():
+    return base64.b64decode(read_fixture("synthetic_tally_sheet")["encodingBinary"])
+
+
+def test_tally_sheet_is_not_requested_while_records_are_unpublished(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert "scrutinyRecordsAvailable" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_tally_sheet_metadata_and_resource_link(api):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.overrides[IMAGE_PATH] = _tally_payload()
+    result = run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA.lower())))
+    assert isinstance(result, CallToolResult)
+    data = result.structured_content
+    pdf = _pdf_bytes()
+    assert (data["mesa_code"], data["label"], data["election_code"]) == (MESA, "03-650-A", 2)
+    assert (data["size_bytes"], data["sha256"]) == (len(pdf), hashlib.sha256(pdf).hexdigest())
+    assert (data["sent_at"], data["processing_state"], data["document_type"]) == (
+        "2026-11-29T21:45:12.000+00:00", "3", 1)
+    assert data["scope_id"] == "00000000000000000000aa01" and data["resource_uri"] == TALLY_URI
+    assert data["mime_type"] == "application/pdf"
+    links = [block for block in result.content if block.type == "resource_link"]
+    assert [(str(link.uri), link.mime_type, link.size) for link in links] == [(TALLY_URI, "application/pdf", len(pdf))]
+    encoded = read_fixture("synthetic_tally_sheet")["encodingBinary"]
+    text = " ".join(block.text for block in result.content if block.type == "text")
+    assert encoded[:40] not in text and encoded[:40] not in json.dumps(data)
+
+
+@pytest.mark.parametrize(
+    "payload, message",
+    [
+        ({"encodingBinary": "%%% not base64 %%%"}, "base64"),
+        ({"encodingBinary": base64.b64encode(b"GIF89a....").decode()}, "PDF"),
+        ({"encodingBinary": None}, "not published yet"),
+    ],
+)
+def test_invalid_tally_sheets_become_tool_errors(api, payload, message):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.overrides[IMAGE_PATH] = _tally_payload(**payload)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert message in str(info.value)
+
+
+def test_oversized_tally_sheets_are_rejected(api, monkeypatch):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.overrides[IMAGE_PATH] = _tally_payload()
+    monkeypatch.setattr(tools, "MAX_TALLY_SHEET_BYTES", 100)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert "too large" in str(info.value)
+
+
+@pytest.mark.parametrize("outcome", ["404", "null"])
+def test_unpublished_tally_sheet(api, outcome):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    if outcome == "404":
+        api.failures[IMAGE_PATH] = html_error(404)
+    else:
+        api.overrides[IMAGE_PATH] = None
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert "not published yet" in str(info.value)
+    assert "elecciones29n_get_polling_stations" in str(info.value)
+
+
+def test_tally_sheet_resource_serves_the_pdf_blob(api):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.overrides[IMAGE_PATH] = _tally_payload()
+
+    async def scenario():
+        async with Client(tools.mcp) as client:
+            called = await client.call_tool("elecciones29n_get_tally_sheet", {"params": {"mesa_code": MESA}})
+            read = await client.read_resource(TALLY_URI)
+            return called, read
+
+    called, read = run(scenario())
+    assert called.is_error is False and called.structured_content["resource_uri"] == TALLY_URI
+    blob = read.contents[0]
+    assert blob.mime_type == "application/pdf"
+    assert base64.b64decode(blob.blob) == _pdf_bytes()
+    assert api.calls.count(IMAGE_PATH) == 1  # the resource read reuses the cached PDF
+
+
+def test_tally_sheet_resource_rejects_invalid_identifiers(api):
+    async def scenario(uri):
+        async with Client(tools.mcp) as client:
+            try:
+                await client.read_resource(uri)
+            except MCPError as error:
+                return error
+        raise AssertionError("the resource read should fail")
+
+    invalid_code = run(scenario("elecciones29n://tally-sheet/congreso/12345"))
+    assert invalid_code.code == INVALID_PARAMS and "elecciones29n_get_polling_stations" in str(invalid_code)
+    invalid_chamber = run(scenario("elecciones29n://tally-sheet/cortes/2807903650A"))
+    assert invalid_chamber.code == INVALID_PARAMS and "congreso" in str(invalid_chamber)
+    unpublished = run(scenario(TALLY_URI))  # scrutinyRecordsAvailable is false in the fixture
+    assert "scrutinyRecordsAvailable" in str(unpublished)
+    assert api.scope_calls() == []

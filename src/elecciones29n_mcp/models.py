@@ -47,6 +47,12 @@ ScopeId = Annotated[
     StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[0-9a-fA-F]{24}$"),
 ]
 QueryTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+# Polling station (mesa) code: municipality (5 digits), district (2), section (3) and a letter.
+PollingStationCode = Annotated[
+    str,
+    # The pattern is checked before upper-casing, so it accepts a lowercase letter too.
+    StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[0-9]{10}[A-Za-z]$"),
+]
 LevelValue = Union[int, str]
 
 _SCOPE_ID_DESCRIPTION = (
@@ -200,6 +206,20 @@ class GetPollingStationsInput(_InputModel):
         default="auto",
         description="Source of the 'scrutinized' flags: 'auto' (default, active source), 'pro' or 'def'.",
     )
+
+
+class GetTallySheetInput(_InputModel):
+    """Parameters for reading the tally sheet (acta de escrutinio) of one polling station."""
+
+    mesa_code: PollingStationCode = Field(
+        ...,
+        description=(
+            "Polling station code returned by 'elecciones29n_get_polling_stations' (field 'code'): "
+            "municipality (5 digits), district (2), section (3) and a letter, e.g. '2807903650A'. "
+            "Never build it yourself."
+        ),
+    )
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
 
 
 class ListPartiesInput(_InputModel):
@@ -670,6 +690,31 @@ class PollingStationsOutput(BaseModel):
     tally_sheets_available: Optional[bool] = Field(
         default=None, description="Whether the website publishes tally sheets (scrutinyRecordsAvailable)."
     )
+    next_step: str
+    source: SourceAttribution
+
+
+class TallySheetOutput(BaseModel):
+    """Metadata of the tally sheet (acta) of one polling station; the PDF is a resource."""
+
+    chamber: ChamberName
+    mesa_code: str
+    label: Optional[str] = Field(default=None, description="Short label shown by the website: district-section-letter.")
+    municipality_code: Optional[str] = None
+    district: Optional[str] = None
+    section: Optional[str] = None
+    letter: Optional[str] = None
+    election_code: int = Field(description="Election code of the chamber in the API (2 Congreso, 3 Senado).")
+    record_id: Optional[str] = Field(default=None, description="Identifier of the tally sheet record.")
+    scope_id: Optional[str] = Field(default=None, description="scope_id of the polling station.")
+    sent_at: Optional[str] = Field(default=None, description="When the tally sheet was sent (sendDate).")
+    processing_state: Optional[str] = Field(default=None, description="Processing state reported by the API.")
+    processing_date: Optional[str] = None
+    document_type: Optional[int] = Field(default=None, description="Document type (1 = scrutiny tally sheet).")
+    mime_type: str = Field(default="application/pdf")
+    size_bytes: int = Field(description="Size of the decoded PDF in bytes.")
+    sha256: str = Field(description="SHA-256 checksum (hex) of the decoded PDF.")
+    resource_uri: str = Field(description="MCP resource that serves the PDF (read it with resources/read).")
     next_step: str
     source: SourceAttribution
 

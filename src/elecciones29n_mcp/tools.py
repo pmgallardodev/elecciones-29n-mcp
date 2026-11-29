@@ -8,22 +8,28 @@ Defines the MCP server instance, the instructions resource and the tools:
 4. elecciones29n_get_winners_map
 5. elecciones29n_list_parties
 6. elecciones29n_get_polling_stations
+7. elecciones29n_get_tally_sheet (plus the PDF resource template elecciones29n://tally-sheet/...)
 
 The server is stateless (MCP 2026-07-28): tools are chained through the
 explicit 'scope_id' values that the search returns.
 """
 
+import base64
+import binascii
+import hashlib
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Annotated, Any, Optional
 
 import httpx
 from mcp.server.caching import CacheHint
 from mcp.server.mcpserver import MCPServer
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.server.mcpserver.exceptions import ResourceError, ResourceNotFoundError, ToolError
+from mcp.types import CallToolResult, ResourceLink, TextContent, ToolAnnotations
 
 from . import __version__
+from .cache import TTLCache
 from .client import UnexpectedContentError, api_get_timed, api_get_versioned_timed, handle_api_error
 from .config import (
     BASE_URL,
@@ -43,6 +49,7 @@ from .models import (
     CIRCUNSCRIPCIONES,
     GetPollingStationsInput,
     GetScopeResultsInput,
+    GetTallySheetInput,
     GetWinnersMapInput,
     LevelInfo,
     ListPartiesInput,
@@ -55,6 +62,7 @@ from .models import (
     SearchScopesOutput,
     SourceAttribution,
     StatusOutput,
+    TallySheetOutput,
     WinnersMapOutput,
 )
 from .utils import (
@@ -72,6 +80,7 @@ from .utils import (
     constituency_relation,
     is_populated_apertura,
     official_scope_url,
+    parse_polling_station_code,
     phase_label,
     tally_winners,
     to_int,
@@ -98,6 +107,11 @@ def local_polling_stations_path(scope_id: str, chamber: Chamber) -> str:
     return f"{_SCOPE_DATA}/getScopesLocalMesa/{scope_id}/{chamber.elec}"
 
 
+def tally_sheet_path(mesa_code: str, chamber: Chamber) -> str:
+    """Path of the tally sheet image of a polling station (identified by its code, not a scopeId)."""
+    return f"{_SCOPE_DATA}/getImagen/{mesa_code}/{chamber.elec}"
+
+
 def winners_path(scope_id: str, chamber: Chamber, level: Any) -> str:
     """Path of the winners map of the children of a scope (night data only)."""
     if level == CIRCUNSCRIPCIONES:
@@ -109,8 +123,10 @@ def winners_path(scope_id: str, chamber: Chamber, level: Any) -> str:
 # Server instance
 # ---------------------------------------------------------------------------
 
-# tools/list and resources/* never change while the server runs: clients may cache them.
+# tools/list and the resource lists never change while the server runs: clients may cache them.
 _STATIC_HINT = CacheHint(ttl_ms=3_600_000, scope="public")
+# resources/read also serves tally sheets, which the website may resend: keep them fresher.
+_READ_HINT = CacheHint(ttl_ms=300_000, scope="public")
 
 mcp = MCPServer(
     "elecciones29n_mcp",
@@ -121,7 +137,8 @@ mcp = MCPServer(
     cache_hints={
         "tools/list": _STATIC_HINT,
         "resources/list": _STATIC_HINT,
-        "resources/read": _STATIC_HINT,
+        "resources/templates/list": _STATIC_HINT,
+        "resources/read": _READ_HINT,
     },
     # The server publishes no change notifications.
     subscriptions=False,
@@ -1028,3 +1045,225 @@ async def elecciones29n_get_polling_stations(params: GetPollingStationsInput) ->
             data_source=source,
         ),
     )
+
+
+# ---------------------------------------------------------------------------
+# Tool 7: tally sheet of a polling station (getImagen) and its PDF resource
+# ---------------------------------------------------------------------------
+
+# Largest decoded tally sheet accepted (bytes).
+MAX_TALLY_SHEET_BYTES = 10 * 1024 * 1024
+# Tally sheets kept in memory, and for how long (seconds): at most 4 x 10 MB.
+TALLY_SHEET_CACHE_ENTRIES = 4
+TALLY_SHEET_TTL = 300
+TALLY_SHEET_URI = "elecciones29n://tally-sheet/{chamber}/{mesa_code}"
+
+
+@dataclass(frozen=True)
+class TallySheet:
+    """A decoded tally sheet with the metadata reported by the API."""
+
+    chamber: str
+    mesa_code: str
+    path: str
+    fetched_at: float
+    pdf: bytes
+    record_id: Optional[str]
+    scope_id: Optional[str]
+    sent_at: Optional[str]
+    processing_state: Optional[str]
+    processing_date: Optional[str]
+    document_type: Optional[int]
+
+
+def new_tally_sheet_cache() -> TTLCache:
+    return TTLCache(max_entries=TALLY_SHEET_CACHE_ENTRIES)
+
+
+TALLY_SHEETS = new_tally_sheet_cache()
+
+
+def _tally_sheet_uri(chamber: str, mesa_code: str) -> str:
+    return TALLY_SHEET_URI.format(chamber=chamber, mesa_code=mesa_code)
+
+
+def _decode_pdf(encoded: Any, mesa_code: str) -> bytes:
+    """Decodes the base64 PDF of a tally sheet, enforcing the size cap and the PDF signature."""
+    text = "".join(str(encoded).split())
+    if text.startswith("data:") and "," in text:
+        text = text.split(",", 1)[1]
+    if len(text) * 3 // 4 > MAX_TALLY_SHEET_BYTES + 2:
+        raise ToolError(
+            f"The tally sheet of polling station {mesa_code} is too large (over "
+            f"{MAX_TALLY_SHEET_BYTES // (1024 * 1024)} MB) to be served by this server."
+        )
+    try:
+        pdf = base64.b64decode(text, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise ToolError(
+            f"The results website returned a tally sheet for polling station {mesa_code} that is not valid "
+            "base64. Please try again later."
+        ) from e
+    if len(pdf) > MAX_TALLY_SHEET_BYTES:
+        raise ToolError(
+            f"The tally sheet of polling station {mesa_code} is too large ({len(pdf)} bytes) to be served by this server."
+        )
+    if not pdf.startswith(b"%PDF-"):
+        raise ToolError(
+            f"The results website returned a tally sheet for polling station {mesa_code} that is not a PDF document."
+        )
+    return pdf
+
+
+async def _load_tally_sheet(chamber_key: str, mesa_code: str) -> TallySheet:
+    """Tally sheet of a polling station, from the short-lived cache or the results website."""
+    config = await _load_config()
+    if build_status_fields(config)["scrutiny_records_available"] is not True:
+        raise ToolError(
+            "Tally sheets (actas) are not published yet: the results website reports "
+            "scrutinyRecordsAvailable=false. Call 'elecciones29n_get_status' later and retry when "
+            "'scrutiny_records_available' is true."
+        )
+    cached = TALLY_SHEETS.get((chamber_key, mesa_code), TALLY_SHEET_TTL)
+    if cached is not None:
+        _record_read(cached.path, cached.fetched_at)
+        return cached
+    chamber = CHAMBERS[chamber_key]
+    path = tally_sheet_path(mesa_code, chamber)
+    not_published = (
+        f"The tally sheet of polling station {mesa_code} is not published yet for the {chamber.name}. Only "
+        "polling stations already counted have one: check 'scrutinized' with "
+        "'elecciones29n_get_polling_stations' and try again later."
+    )
+    try:
+        # No JSON cache: tally sheets are large; the decoded PDF is cached below instead.
+        payload = await _fetch(path, 0)
+    except ToolError as e:
+        if _is_not_published(e.__cause__):
+            raise ToolError(not_published) from e.__cause__
+        raise
+    if not isinstance(payload, dict) or not payload.get("encodingBinary"):
+        raise ToolError(not_published)
+    pdf = _decode_pdf(payload["encodingBinary"], mesa_code)
+    identity = payload.get("scopeId") if isinstance(payload.get("scopeId"), dict) else {}
+    processing = payload.get("procesamiento") if isinstance(payload.get("procesamiento"), dict) else {}
+    sheet = TallySheet(
+        chamber=chamber_key,
+        mesa_code=mesa_code,
+        path=path,
+        fetched_at=(_READS.get() or {}).get(path, datetime.now(timezone.utc).timestamp()),
+        pdf=pdf,
+        record_id=str(payload["id"]) if payload.get("id") is not None else None,
+        scope_id=str(identity["scopeId"]) if identity.get("scopeId") else None,
+        sent_at=str(payload["sendDate"]) if payload.get("sendDate") else None,
+        processing_state=str(processing["estado"]) if processing.get("estado") is not None else None,
+        processing_date=str(processing["fecha"]) if processing.get("fecha") else None,
+        document_type=to_int(payload.get("tipo")),
+    )
+    TALLY_SHEETS.set((chamber_key, mesa_code), sheet, ttl=TALLY_SHEET_TTL)
+    return sheet
+
+
+@mcp.tool(
+    name="elecciones29n_get_tally_sheet",
+    title="Get the 29N tally sheet of a polling station",
+    annotations=_annotations("Get the 29N tally sheet of a polling station"),
+)
+async def elecciones29n_get_tally_sheet(
+    params: GetTallySheetInput,
+) -> Annotated[CallToolResult, TallySheetOutput]:
+    """
+    Use this tool to get the official tally sheet (acta de escrutinio) of ONE polling station:
+    the scanned PDF that the polling station sent after counting its votes.
+
+    WHEN TO USE IT:
+    When the user asks to see or check the tally sheet of a specific polling station, after
+    'elecciones29n_get_polling_stations' returned its code.
+
+    INPUT PARAMETERS (What it receives):
+    - params.mesa_code (str, required): polling station 'code' from
+      'elecciones29n_get_polling_stations', e.g. '2807903650A'.
+    - params.chamber ('congreso' default | 'senado').
+
+    WHAT IT RETURNS:
+    - Metadata only (never the file contents): mesa_code, label, election_code, record_id,
+      scope_id, sent_at, processing_state, processing_date, document_type, mime_type,
+      size_bytes and sha256 of the PDF.
+    - resource_uri: 'elecciones29n://tally-sheet/{chamber}/{mesa_code}'. Read that resource
+      (resources/read) to get the PDF; the result also carries it as a resource link.
+    - next_step and source.
+
+    OPERATING NOTES:
+    - Tally sheets exist only when the website reports 'scrutiny_records_available' (see
+      'elecciones29n_get_status') and only for polling stations already counted.
+    - This endpoint is inferred from the website code and has not been validated live yet.
+    - The figures of a tally sheet are not machine-read: use 'elecciones29n_get_scope_results'
+      for results."""
+    _begin_reads()
+    sheet = await _load_tally_sheet(params.chamber, params.mesa_code)
+    config = await _load_config()
+    phase = build_status_fields(config)["phase"]
+    chamber = CHAMBERS[params.chamber]
+    uri = _tally_sheet_uri(params.chamber, params.mesa_code)
+    output = TallySheetOutput(
+        chamber=params.chamber,
+        mesa_code=params.mesa_code,
+        **(parse_polling_station_code(params.mesa_code) or {}),
+        election_code=chamber.elec,
+        record_id=sheet.record_id,
+        scope_id=sheet.scope_id,
+        sent_at=sheet.sent_at,
+        processing_state=sheet.processing_state,
+        processing_date=sheet.processing_date,
+        document_type=sheet.document_type,
+        size_bytes=len(sheet.pdf),
+        sha256=hashlib.sha256(sheet.pdf).hexdigest(),
+        resource_uri=uri,
+        next_step=(
+            f"Read the resource '{uri}' to get the PDF ({len(sheet.pdf)} bytes). Present it as the official "
+            "tally sheet of the polling station; do not transcribe figures from it as results."
+        ),
+        source=_source(
+            official_scope_url(WEB_URL, phase, chamber.slug, None),
+            [sheet.path],
+            phase=phase,
+            chamber=params.chamber,
+        ),
+    )
+    link = ResourceLink(
+        name=f"tally-sheet-{params.chamber}-{params.mesa_code}",
+        title=f"Tally sheet of polling station {params.mesa_code} ({chamber.name})",
+        uri=uri,
+        mime_type="application/pdf",
+        size=len(sheet.pdf),
+    )
+    return CallToolResult(
+        content=[TextContent(type="text", text=output.model_dump_json(indent=2)), link],
+        structured_content=output.model_dump(mode="json"),
+    )
+
+
+@mcp.resource(
+    TALLY_SHEET_URI,
+    name="tally-sheet",
+    title="29N polling station tally sheet (PDF)",
+    description=(
+        "Official tally sheet (acta de escrutinio) of one polling station as a PDF. Get the URI from "
+        "'elecciones29n_get_tally_sheet'."
+    ),
+    mime_type="application/pdf",
+)
+async def read_tally_sheet(chamber: str, mesa_code: str) -> bytes:
+    """Return the PDF tally sheet of a polling station."""
+    if chamber not in CHAMBERS:
+        raise ResourceNotFoundError(f"Unknown chamber '{chamber}': use 'congreso' or 'senado'.")
+    if parse_polling_station_code(mesa_code) is None:
+        raise ResourceNotFoundError(
+            f"'{mesa_code}' is not a polling station code. Use a 'code' returned by "
+            "'elecciones29n_get_polling_stations' (e.g. '2807903650A')."
+        )
+    try:
+        sheet = await _load_tally_sheet(chamber, mesa_code)
+    except ToolError as e:
+        raise ResourceError(str(e)) from e
+    return sheet.pdf

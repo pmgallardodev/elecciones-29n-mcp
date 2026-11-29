@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from elecciones29n_mcp.models import (
     CIRCUNSCRIPCIONES,
+    GetTallySheetInput,
     GetScopeResultsInput,
     GetWinnersMapInput,
     ListPartiesInput,
@@ -108,3 +109,10 @@ def test_every_output_requires_next_step_and_source(model):
     schema = model.model_json_schema()
     assert {"next_step", "source"} <= set(schema["required"])
     assert "official_url" in schema["$defs"]["SourceAttribution"]["properties"]
+
+
+def test_tally_sheet_input_normalizes_and_validates_polling_station_codes():
+    assert GetTallySheetInput(mesa_code=" 2807903650a ").mesa_code == "2807903650A"
+    for invalid in ("28079036501", "2807903650", "28079O3650A", "../etc/passwd"):
+        with pytest.raises(ValidationError):
+            GetTallySheetInput(mesa_code=invalid)

@@ -1,0 +1,16 @@
+{
+  "_note": "Synthetic payload shaped after the static website contract of getImagen (not yet published live); encodingBinary is a minimal one-page PDF.",
+  "id": "65f0c0ffee0000000000aa01",
+  "scopeId": {
+    "eleccion": 2,
+    "scopeId": "00000000000000000000aa01"
+  },
+  "encodingBinary": "JVBERi0xLjQKMSAwIG9iago8PC9UeXBlL0NhdGFsb2cvUGFnZXMgMiAwIFI+PgplbmRvYmoKMiAwIG9iago8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PgplbmRvYmoKMyAwIG9iago8PC9UeXBlL1BhZ2UvUGFyZW50IDIgMCBSL01lZGlhQm94WzAgMCAyMDAgMjAwXT4+CmVuZG9iagp4cmVmCjAgNAowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1NCAwMDAwMCBuIAowMDAwMDAwMTA1IDAwMDAwIG4gCnRyYWlsZXIKPDwvU2l6ZSA0L1Jvb3QgMSAwIFI+PgpzdGFydHhyZWYKMTcwCiUlRU9GCg==",
+  "sendDate": "2026-11-29T21:45:12.000+00:00",
+  "procesamiento": {
+    "estado": "3",
+    "fecha": "2026-11-29T21:50:00.000+00:00"
+  },
+  "tipo": 1,
+  "unexpectedField": "ignored"
+}
