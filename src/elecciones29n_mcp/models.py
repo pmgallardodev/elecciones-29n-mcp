@@ -618,7 +618,12 @@ class TurnoutInfo(BaseModel):
 
 
 class PartyComparison(BaseModel):
-    """The counterpart candidacy in the previous election and the change."""
+    """The counterpart candidacy in the previous election and the change.
+
+    'votes', 'seats' and the 'delta_*' fields use the 2023 definitive count (as the official
+    website does). The 'provisional_*' fields use the 2023 election-night (provisional) count,
+    which left out the vote from abroad (CERA): compare tonight's provisional figures with them.
+    """
 
     call: Optional[str] = None
     code: Optional[str] = Field(default=None, description="Code of the first 2023 counterpart.")
@@ -642,6 +647,33 @@ class PartyComparison(BaseModel):
     )
     delta_votes_pct: Optional[float] = None
     delta_seats: Optional[int] = None
+    provisional_votes: Optional[int] = Field(
+        default=None,
+        description=(
+            "2023 provisional (election night) votes, without the vote from abroad (CERA). None when the "
+            "payload does not carry them and for the Senado (votes per candidate)."
+        ),
+    )
+    provisional_votes_pct: Optional[float] = Field(
+        default=None, description="2023 provisional (election night) share of the votes, when published."
+    )
+    provisional_seats: Optional[int] = Field(
+        default=None, description="2023 provisional (election night) seats, when published."
+    )
+    provisional_delta_votes: Optional[int] = Field(
+        default=None,
+        description=(
+            "Derived here, not published by the website: current votes minus 'provisional_votes'. Only for "
+            "the provisional source once counting has started; None otherwise and for candidacies that do "
+            "not run again."
+        ),
+    )
+    provisional_delta_votes_pct: Optional[float] = Field(
+        default=None, description="Derived like 'provisional_delta_votes': current % minus 'provisional_votes_pct'."
+    )
+    provisional_delta_seats: Optional[int] = Field(
+        default=None, description="Derived like 'provisional_delta_votes': current seats minus 'provisional_seats'."
+    )
 
 
 _SENATE_VOTES_NOTE = "None for the Senado, whose votes are cast per candidate (see 'candidates')."
@@ -792,6 +824,7 @@ class CountInfo(CountTotals):
     Current figures and the 'delta_*' / 'change_vs_previous' differences use the
     selected data source; the previous-election baseline ('previous' of the count
     and of every party) is always the definitive count, as the official website shows it.
+    The 'provisional_*' fields carry the 2023 election-night figures (see 'cera_note').
     """
 
     started: bool = Field(description="False until the first counted polling stations are published.")
@@ -823,6 +856,13 @@ class CountInfo(CountTotals):
     )
     change_vs_previous: Optional[CountTotals] = Field(
         default=None, description="Difference with the previous election (current minus previous)."
+    )
+    cera_note: Optional[str] = Field(
+        default=None,
+        description=(
+            "Which 2023 baseline to compare with (election night excludes the vote from abroad, CERA); "
+            "set when the payload carries 2023 provisional figures."
+        ),
     )
     withdrawn_previous: list[PartyComparison] = Field(
         default_factory=list,

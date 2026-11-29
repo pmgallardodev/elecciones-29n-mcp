@@ -65,6 +65,17 @@ DATA_SOURCE_LABELS = {"pro": "provisional", "def": "definitive"}
 # official website does; current figures and deltas use the selected source.
 BASELINE_SOURCE = "def"
 
+# The 2023 election-night count is exposed apart ('provisional_*'): it left out the vote from
+# abroad (CERA), so it is the like-for-like baseline of tonight's provisional count.
+PROVISIONAL_SOURCE = "pro"
+CERA_NOTE = (
+    "Election-night (provisional) figures leave out the vote of electors residing abroad (CERA), "
+    "which is only added in the definitive count. Compare tonight's provisional count with the 2023 "
+    "provisional figures ('provisional_turnout_pct' and each party's 'provisional_*' fields), and the "
+    "definitive count with the 2023 definitive ones ('votes', 'seats', 'turnout_pct', 'delta_*' and "
+    "'change_vs_previous', the baseline the official website always shows)."
+)
+
 # Party codes the API uses as placeholders, never as a candidacy: "00" marks the rows of
 # previous-call candidacies without a counterpart in this one, and "0" is the winner
 # marker ('partidoGanador') of a territory without a single winner (a tie).
@@ -141,6 +152,15 @@ def _num(value: Any, source: str) -> Optional[int]:
 
 def _pct(value: Any, source: str) -> Optional[float]:
     return to_float(pick(value, source))
+
+
+def _provisional(value: Any, reader) -> Any:
+    """The provisional ('pro') figure of a source-qualified value; a plain value is not one."""
+    return reader(value, PROVISIONAL_SOURCE) if isinstance(value, dict) else None
+
+
+def _minus(current: Optional[float], baseline: Optional[float]) -> Optional[float]:
+    return current - baseline if current is not None and baseline is not None else None
 
 
 def _positive(*values: Optional[float]) -> bool:
@@ -677,6 +697,11 @@ def _party_comparison(
     and the deltas are computed from 'current' (votes, votes %, seats). Without
     'current' (a candidacy that does not run again) no delta is reported. With
     'per_candidate' (Senate) the rows carry seats only: votes and their deltas are None.
+
+    The 'provisional_*' figures are the 2023 election-night count, read only from
+    source-qualified values that every counterpart carries (never a partial sum). Their
+    deltas are derived here from 'current', and only for the provisional source: the
+    definitive count compares with the 2023 definitive one.
     """
     counterparts = _previous_entries(entries)
     if not counterparts:
@@ -709,8 +734,26 @@ def _party_comparison(
                 round(cur_pct - votes_pct, 2) if cur_pct is not None and votes_pct is not None else None
             )
             delta_seats = cur_seats - seats if cur_seats is not None and seats is not None else None
+
+    def provisional_total(key: str, reader) -> Optional[float]:
+        values = [_provisional(c.get(key), reader) for c in counterparts]
+        return sum(values) if all(v is not None for v in values) else None
+
+    pro_votes = provisional_total("votos", _num)
+    pro_votes_pct = provisional_total("porcentaje", _pct)
+    if pro_votes_pct is not None and len(counterparts) > 1:
+        pro_votes_pct = round(pro_votes_pct, 2)
+    pro_seats = provisional_total("cargos", _num)
+    pro_delta_votes = pro_delta_votes_pct = pro_delta_seats = None
+    if started and current is not None and source == PROVISIONAL_SOURCE:
+        cur_votes, cur_pct, cur_seats = current
+        pro_delta_votes = _minus(cur_votes, pro_votes)
+        pro_delta_votes_pct = _minus(cur_pct, pro_votes_pct)
+        pro_delta_votes_pct = round(pro_delta_votes_pct, 2) if pro_delta_votes_pct is not None else None
+        pro_delta_seats = _minus(cur_seats, pro_seats)
     if per_candidate:
         votes = votes_pct = delta_votes = delta_votes_pct = None
+        pro_votes = pro_votes_pct = pro_delta_votes = pro_delta_votes_pct = None
     return PartyComparison(
         call=call,
         code=codes[0] if codes else None,
@@ -723,6 +766,12 @@ def _party_comparison(
         delta_votes=delta_votes,
         delta_votes_pct=delta_votes_pct,
         delta_seats=delta_seats,
+        provisional_votes=pro_votes,
+        provisional_votes_pct=pro_votes_pct,
+        provisional_seats=pro_seats,
+        provisional_delta_votes=pro_delta_votes,
+        provisional_delta_votes_pct=pro_delta_votes_pct,
+        provisional_delta_seats=pro_delta_seats,
     )
 
 
@@ -925,6 +974,10 @@ def build_count(
     change = None
     if started and nested is not None and isinstance(nested.get("delta"), dict):
         change = CountTotals(**_totals(nested["delta"], source))
+    comparisons = [row.previous for _, row in party_rows if row.previous is not None] + orphans
+    has_provisional_baseline = any(
+        c.provisional_votes is not None or c.provisional_seats is not None for c in comparisons
+    ) or (previous_entry is not None and _provisional(previous_entry.get("participacion"), _pct) is not None)
 
     return CountInfo(
         **totals,
@@ -940,6 +993,7 @@ def build_count(
         candidates=[row for _, row in candidate_rows],
         previous=previous_count,
         change_vs_previous=change,
+        cera_note=CERA_NOTE if has_provisional_baseline else None,
         # Only a payload that pairs some current candidacy with its 2023 counterpart tells which
         # 2023 candidacies do not run again; the Senado payloads pair none.
         withdrawn_previous=orphans if paired else [],

@@ -303,6 +303,13 @@ def test_previous_counterpart_sums_every_2023_candidacy(load_fixture, parties):
     assert comparison.delta_votes == 1000 - (7821718 + 200)
     assert comparison.delta_seats == 3 - (121 + 2)
     assert comparison.delta_votes_pct == round(20.0 - (first["porcentaje"]["def"] + 1.5), 2)
+    # The 2023 provisional (election night) figures are summed the same way.
+    assert comparison.provisional_votes == first["votos"]["pro"] + 100
+    assert comparison.provisional_votes_pct == round(first["porcentaje"]["pro"] + 1.0, 2)
+    assert comparison.provisional_seats == first["cargos"]["pro"] + 1
+    assert comparison.provisional_delta_votes == 1000 - (first["votos"]["pro"] + 100)
+    assert comparison.provisional_delta_votes_pct == round(20.0 - (first["porcentaje"]["pro"] + 1.0), 2)
+    assert comparison.provisional_delta_seats == 3 - (first["cargos"]["pro"] + 1)
 
 
 def test_2023_baseline_source_is_exposed_with_the_provisional_turnout(load_fixture, parties):
@@ -317,6 +324,89 @@ def test_2023_baseline_source_is_exposed_with_the_provisional_turnout(load_fixtu
     previous = build_turnout(avances, "pro").updates[0].previous
     assert previous.baseline_source == "def"
     assert (previous.turnout_pct, previous.provisional_turnout_pct) == (40.48, 40.0)
+
+
+# ---------------------------------------------------------------------------
+# 2023 provisional baseline (election night, without the vote from abroad)
+# ---------------------------------------------------------------------------
+
+
+def test_party_comparison_carries_the_2023_provisional_baseline(load_fixture, parties):
+    # A Coruña (Congreso) live sample: the 2023 PP had 287997 votes (43.14 %) on election night
+    # and 292272 (43.12 %) in the definitive count, which adds the vote from abroad (CERA).
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    previous = next(p for p in count.parties if p.code == "7").previous
+    # The definitive baseline and the official deltas stay as they were.
+    assert (previous.votes, previous.votes_pct, previous.seats) == (292272, 43.12, 4)
+    assert (previous.delta_votes, previous.delta_votes_pct, previous.delta_seats) == (-167962, -0.15, 0)
+    assert (previous.provisional_votes, previous.provisional_votes_pct, previous.provisional_seats) == (
+        287997, 43.14, 4
+    )
+    # Derived: tonight's provisional figures minus the 2023 provisional ones.
+    assert (
+        previous.provisional_delta_votes, previous.provisional_delta_votes_pct, previous.provisional_delta_seats
+    ) == (124310 - 287997, -0.17, 0)
+    assert "CERA" in count.cera_note
+
+
+def test_provisional_seats_show_the_2023_cera_effect(load_fixture, parties):
+    # España 2023: PP 136 seats on election night and 137 once the vote from abroad was counted.
+    scope = _started_national(load_fixture)
+    pp = next(p for p in scope["escrutinio"]["partidos"] if p["codigo"] == "7")
+    pp["cargos"] = {"pro": 140, "def": 0}
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    previous = next(p for p in count.parties if p.code == "7").previous
+    assert (previous.seats, previous.provisional_seats, previous.provisional_delta_seats) == (137, 136, 4)
+    # A 2023 candidacy that does not run again keeps its provisional baseline, without deltas.
+    withdrawn = count.withdrawn_previous[0]
+    assert (withdrawn.code, withdrawn.provisional_votes, withdrawn.provisional_seats) == ("10", 3014006, 31)
+    assert (withdrawn.provisional_delta_votes, withdrawn.provisional_delta_seats) == (None, None)
+
+
+def test_provisional_deltas_need_the_provisional_source_once_counting_started(load_fixture, parties):
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    definitive = build_count(scope["escrutinio"], scope["escrutinioAnt"], "def", parties, elec=2)
+    previous = next(p for p in definitive.parties if p.code == "7").previous
+    assert definitive.started is True and previous.provisional_votes == 287997
+    # The definitive count is compared with the 2023 definitive count only.
+    assert (
+        previous.provisional_delta_votes, previous.provisional_delta_votes_pct, previous.provisional_delta_seats
+    ) == (None, None, None)
+    national = load_fixture("scope_night_nacional_nomap")["scope"]
+    before = build_count(national["escrutinio"], national["escrutinioAnt"], "pro", parties, elec=2)
+    previous = next(p for p in before.parties if p.code == "7").previous
+    assert before.started is False and previous.provisional_seats == 136
+    assert (previous.provisional_delta_votes, previous.provisional_delta_seats) == (None, None)
+
+
+def test_provisional_baseline_is_only_read_from_source_qualified_figures(load_fixture, parties):
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    pp = next(p for p in scope["escrutinio"]["partidos"] if p["codigo"] == "7")
+    first = pp["partidosEnfrentamiento"][0]
+    first["votos"] = 292272
+    # A counterpart without a provisional figure gives no sum, never a partial one.
+    pp["partidosEnfrentamiento"].append({**first, "codigo": "10", "cargos": {"def": 1}})
+    previous = next(
+        p for p in build_count(scope["escrutinio"], None, "pro", parties, elec=2).parties if p.code == "7"
+    ).previous
+    assert (previous.provisional_votes, previous.provisional_seats, previous.provisional_delta_seats) == (
+        None, None, None
+    )
+    assert previous.provisional_votes_pct == round(43.14 * 2, 2)
+
+
+def test_cera_note_needs_2023_provisional_data(parties):
+    escrutinio = {"mesasEscrutadas": {"pro": 10, "def": 0}, "partidos": [
+        {"codigo": "7", "votos": {"pro": 100, "def": 0}, "cargos": {"pro": 1, "def": 0},
+         "partidosEnfrentamiento": [{"codigo": "5", "convocatoria": "07-23", "votos": {"def": 90},
+                                     "cargos": {"def": 1}}]},
+    ]}
+    count = build_count(escrutinio, None, "pro", parties, elec=2)
+    assert count.cera_note is None
+    assert count.parties[0].previous.provisional_votes is None
+    escrutinio["escrutinioAnt"] = [{"convocatoria": "07-23", "participacion": {"pro": 70.4, "def": 66.59}}]
+    assert "CERA" in build_count(escrutinio, None, "pro", parties, elec=2).cera_note
 
 
 # ---------------------------------------------------------------------------
@@ -669,6 +759,10 @@ def test_senate_party_rows_report_seats_without_votes(load_fixture, parties):
         ("2", 1, None, None),
         ("15", 0, None, None),
     ]
+    assert [(p.provisional_seats, p.provisional_votes, p.provisional_votes_pct) for p in count.previous_unpaired] == [
+        (3, None, None), (1, None, None), (0, None, None)
+    ]
+    assert "CERA" in count.cera_note
 
 
 def test_senate_baseline_rows_keep_seat_deltas_but_no_vote_deltas(load_fixture, parties):
@@ -685,6 +779,12 @@ def test_senate_baseline_rows_keep_seat_deltas_but_no_vote_deltas(load_fixture, 
     previous = count.parties[0].previous
     assert (previous.seats, previous.delta_seats) == (3, 0)
     assert (previous.votes, previous.votes_pct, previous.delta_votes, previous.delta_votes_pct) == (None,) * 4
+    # The 2023 provisional baseline follows the same rule: seats only.
+    assert (previous.provisional_seats, previous.provisional_delta_seats) == (3, 0)
+    assert (
+        previous.provisional_votes, previous.provisional_votes_pct,
+        previous.provisional_delta_votes, previous.provisional_delta_votes_pct,
+    ) == (None,) * 4
 
 
 def test_senate_national_rows_have_no_party_votes_although_the_flag_is_false(load_fixture, parties):

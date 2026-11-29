@@ -837,7 +837,9 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     - Report figures exactly as returned; do not round seats or invent missing values.
     - During the count, constitution and turnout come from the day snapshot published under the
       Congreso (common to both chambers); the 2023 baseline is always the definitive count
-      ('baseline_source'); compare provisional turnout with 'provisional_turnout_pct'.
+      ('baseline_source'), which adds the vote from abroad (CERA) that election night leaves out:
+      compare tonight's provisional figures with the 2023 provisional ones ('provisional_turnout_pct'
+      and each party's 'provisional_*' fields; see 'count.cera_note').
     - Senate 'elected' is null until the selected source has started counting."""
     _begin_reads()
     config = await _load_config()
