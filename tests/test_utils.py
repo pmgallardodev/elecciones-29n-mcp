@@ -237,7 +237,83 @@ def test_build_count_includes_senate_candidates(load_fixture, parties):
     assert len(count.candidates) == 4
     names_ = {c.name for c in count.candidates}
     assert "Pedro Rollán Ojeda" in names_
-    assert all(c.elected is False for c in count.candidates)
+    # Before the selected source starts counting nobody is elected or not elected yet.
+    assert all(c.elected is None for c in count.candidates)
+
+
+def _senate_scope(load_fixture, cargo):
+    scope = load_fixture("scope_night_senado_provincia_nomap")["scope"]
+    escrutinio = scope["escrutinio"]
+    escrutinio["mesasEscrutadas"] = {"pro": 50, "def": 0}
+    escrutinio["votosTotales"] = {"pro": 9000, "def": 0}
+    escrutinio["candidaturas"][0]["votos"] = {"pro": 4000, "def": 0}
+    escrutinio["candidaturas"][0]["cargo"] = cargo
+    return scope
+
+
+def test_senate_elected_flag_needs_the_selected_source_to_have_started(load_fixture, parties):
+    scope = _senate_scope(load_fixture, True)
+    definitive = build_count(scope["escrutinio"], scope["escrutinioAnt"], "def", parties, elec=3)
+    assert definitive.started is False
+    assert all(c.elected is None for c in definitive.candidates)
+    provisional = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3)
+    assert provisional.candidates[0].elected is True
+
+
+def test_senate_elected_flag_qualified_by_source(load_fixture, parties):
+    scope = _senate_scope(load_fixture, {"pro": True, "def": False})
+    scope["escrutinio"]["mesasEscrutadas"] = {"pro": 50, "def": 10}
+    assert build_count(scope["escrutinio"], None, "pro", parties, elec=3).candidates[0].elected is True
+    assert build_count(scope["escrutinio"], None, "def", parties, elec=3).candidates[0].elected is False
+
+
+def _started_national(load_fixture):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    scope["escrutinio"]["mesasEscrutadas"] = {"pro": 100, "def": 0}
+    scope["escrutinio"]["votosTotales"] = {"pro": 5000, "def": 0}
+    return scope
+
+
+def test_withdrawn_candidacies_have_no_deltas(load_fixture, parties):
+    scope = _started_national(load_fixture)
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert count.started is True
+    withdrawn = count.withdrawn_previous[0]
+    assert (withdrawn.code, withdrawn.seats) == ("10", 31)
+    assert (withdrawn.delta_votes, withdrawn.delta_votes_pct, withdrawn.delta_seats) == (None, None, None)
+
+
+def test_previous_counterpart_sums_every_2023_candidacy(load_fixture, parties):
+    scope = _started_national(load_fixture)
+    psoe = next(p for p in scope["escrutinio"]["partidos"] if p["codigo"] == "1")
+    psoe["votos"] = {"pro": 1000, "def": 0}
+    psoe["porcentaje"] = {"pro": 20.0, "def": 0.0}
+    psoe["cargos"] = {"pro": 3, "def": 0}
+    first = psoe["partidosEnfrentamiento"][0]
+    second = {**first, "codigo": "10", "votos": {"pro": 100, "def": 200},
+              "porcentaje": {"pro": 1.0, "def": 1.5}, "cargos": {"pro": 1, "def": 2}}
+    psoe["partidosEnfrentamiento"].append(second)
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    comparison = next(p for p in count.parties if p.code == "1").previous
+    assert comparison.codes == ["2", "10"]
+    assert comparison.votes == 7821718 + 200 and comparison.seats == 121 + 2
+    assert comparison.delta_votes == 1000 - (7821718 + 200)
+    assert comparison.delta_seats == 3 - (121 + 2)
+    assert comparison.delta_votes_pct == round(20.0 - (first["porcentaje"]["def"] + 1.5), 2)
+
+
+def test_2023_baseline_source_is_exposed_with_the_provisional_turnout(load_fixture, parties):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert count.previous.baseline_source == "def"
+    assert (count.previous.turnout_pct, count.previous.provisional_turnout_pct) == (66.59, 70.4)
+    assert next(p for p in count.parties if p.code == "1").previous.baseline_source == "def"
+    avances = load_fixture("scope_day_nacional_nomap")["scope"]["avances"]
+    ant = avances["avances"][0]["avancesAnt"][0]
+    ant["participacion"] = {"pro": 40.0, "def": 40.48}
+    previous = build_turnout(avances, "pro").updates[0].previous
+    assert previous.baseline_source == "def"
+    assert (previous.turnout_pct, previous.provisional_turnout_pct) == (40.48, 40.0)
 
 
 # ---------------------------------------------------------------------------

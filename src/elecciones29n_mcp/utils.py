@@ -137,6 +137,15 @@ def is_current_party_code(code: Any) -> bool:
     return bool(text) and text != PLACEHOLDER_PARTY_CODE
 
 
+def _previous_entries(entries: Any) -> list[dict]:
+    """Every entry of the previous call (07-23) in an '...Ant' list, else the first one."""
+    if not isinstance(entries, list):
+        return []
+    items = [e for e in entries if isinstance(e, dict)]
+    matching = [e for e in items if e.get("convocatoria") == PREVIOUS_CALL]
+    return matching or items[:1]
+
+
 def _previous_entry(entries: Any) -> Optional[dict]:
     """Entry of the previous call (07-23) in an '...Ant' list, else the first one."""
     if not isinstance(entries, list):
@@ -504,6 +513,8 @@ def _turnout_update(item: dict, source: str) -> TurnoutUpdate:
             time=ant.get("hora"),
             votes=_num(ant.get("votos"), BASELINE_SOURCE),
             turnout_pct=_pct(ant.get("participacion"), BASELINE_SOURCE),
+            baseline_source=BASELINE_SOURCE,
+            provisional_turnout_pct=_pct(ant.get("participacion"), "pro"),
             # Before an update is published its deltas are just minus the previous figures.
             delta_votes=_num(deltas.get("votos"), source) if published else None,
             delta_turnout_pct=_pct(deltas.get("participacion"), source) if published else None,
@@ -559,25 +570,62 @@ def _totals(data: dict, source: str) -> dict:
 
 
 def _party_comparison(
-    entries: Any, source: str, parties: PartyCatalog, elec: int, started: bool
+    entries: Any,
+    source: str,
+    parties: PartyCatalog,
+    elec: int,
+    started: bool,
+    current: Optional[tuple[Optional[int], Optional[float], Optional[int]]] = None,
 ) -> Optional[PartyComparison]:
-    counterpart = _previous_entry(entries)
-    if counterpart is None:
+    """Previous-call counterpart of a candidacy and the change.
+
+    Several 2023 candidacies can map to one 2026 candidacy: their figures are summed
+    and the deltas are computed from 'current' (votes, votes %, seats). Without
+    'current' (a candidacy that does not run again) no delta is reported.
+    """
+    counterparts = _previous_entries(entries)
+    if not counterparts:
         return None
-    call = counterpart.get("convocatoria") or PREVIOUS_CALL
-    info = parties.get(elec, call, counterpart.get("codigo"))
-    delta = counterpart.get("delta") or {}
+    first = counterparts[0]
+    call = first.get("convocatoria") or PREVIOUS_CALL
+    codes = [str(c["codigo"]) for c in counterparts if c.get("codigo") is not None]
+    acronyms = [info.acronym for c in counterparts if (info := parties.get(elec, call, c.get("codigo")))]
+
+    def total(key: str, reader) -> Optional[float]:
+        values = [reader(c.get(key), BASELINE_SOURCE) for c in counterparts]
+        known = [v for v in values if v is not None]
+        return sum(known) if known else None
+
+    votes = total("votos", _num)
+    votes_pct = total("porcentaje", _pct)
+    seats = total("cargos", _num)
+    delta_votes = delta_votes_pct = delta_seats = None
+    if started and current is not None:
+        if len(counterparts) == 1:
+            # Before counting starts the deltas are just minus the previous figures.
+            delta = first.get("delta") or {}
+            delta_votes = _num(delta.get("votos"), source)
+            delta_votes_pct = _pct(delta.get("votosPorc"), source)
+            delta_seats = _num(delta.get("cargos"), source)
+        else:
+            cur_votes, cur_pct, cur_seats = current
+            delta_votes = cur_votes - votes if cur_votes is not None and votes is not None else None
+            delta_votes_pct = (
+                round(cur_pct - votes_pct, 2) if cur_pct is not None and votes_pct is not None else None
+            )
+            delta_seats = cur_seats - seats if cur_seats is not None and seats is not None else None
     return PartyComparison(
         call=call,
-        code=str(counterpart["codigo"]) if counterpart.get("codigo") is not None else None,
-        acronym=info.acronym if info else None,
-        votes=_num(counterpart.get("votos"), BASELINE_SOURCE),
-        votes_pct=_pct(counterpart.get("porcentaje"), BASELINE_SOURCE),
-        seats=_num(counterpart.get("cargos"), BASELINE_SOURCE),
-        # Before counting starts the deltas are just minus the previous figures.
-        delta_votes=_num(delta.get("votos"), source) if started else None,
-        delta_votes_pct=_pct(delta.get("votosPorc"), source) if started else None,
-        delta_seats=_num(delta.get("cargos"), source) if started else None,
+        code=codes[0] if codes else None,
+        codes=codes,
+        acronym=" + ".join(acronyms) if acronyms else None,
+        votes=votes,
+        votes_pct=round(votes_pct, 2) if votes_pct is not None and len(counterparts) > 1 else votes_pct,
+        seats=seats,
+        baseline_source=BASELINE_SOURCE,
+        delta_votes=delta_votes,
+        delta_votes_pct=delta_votes_pct,
+        delta_seats=delta_seats,
     )
 
 
@@ -588,6 +636,20 @@ def _sort_key(votes: Optional[int], seats: Optional[int], order: Any) -> tuple:
 def _candidate_name(item: dict) -> str:
     parts = [item.get("nombre"), item.get("apellido1"), item.get("apellido2")]
     return " ".join(str(p).strip() for p in parts if p and str(p).strip())
+
+
+def _elected(cargo: Any, source: str, started: bool) -> Optional[bool]:
+    """Elected flag of a Senate candidate for 'source', or None while it is not verifiable.
+
+    A source-qualified flag ({'pro': ..., 'def': ...}) is read for the selected source. A
+    plain boolean is not qualified by source, so it is only trusted once the selected
+    source has started counting.
+    """
+    if not started:
+        return None
+    if isinstance(cargo, dict):
+        cargo = cargo.get(source)
+    return cargo if isinstance(cargo, bool) else None
 
 
 def build_count(
@@ -620,19 +682,23 @@ def build_count(
         if not isinstance(item, dict):
             continue
         if not is_current_party_code(item.get("codigo")):
-            # Placeholder rows carry the previous-call candidacies that do not run again.
+            # Placeholder rows carry the previous-call candidacies that do not run again: they
+            # have no current counterpart, so no delta is comparable.
             comparison = _party_comparison(item.get("partidosEnfrentamiento"), source, parties, elec, started)
             if comparison is not None and is_current_party_code(comparison.code):
                 withdrawn.append(comparison)
             continue
         votes = _num(item.get("votos"), source)
         seats = _num(item.get("cargos"), source)
+        votes_pct = _pct(item.get("porcentaje"), source)
         row = PartyResult(
             **_party_fields(parties, elec, CURRENT_CALL, item.get("codigo")),
             votes=votes,
-            votes_pct=_pct(item.get("porcentaje"), source),
+            votes_pct=votes_pct,
             seats=seats,
-            previous=_party_comparison(item.get("partidosEnfrentamiento"), source, parties, elec, started),
+            previous=_party_comparison(
+                item.get("partidosEnfrentamiento"), source, parties, elec, started, (votes, votes_pct, seats)
+            ),
         )
         party_rows.append((_sort_key(votes, seats, item.get("orden")), row))
     party_rows.sort(key=lambda pair: pair[0])
@@ -651,7 +717,7 @@ def build_count(
             party_acronym=info.acronym if info else None,
             votes=votes,
             votes_pct=_pct(item.get("porcentaje"), source),
-            elected=item.get("cargo") if isinstance(item.get("cargo"), bool) else None,
+            elected=_elected(item.get("cargo"), source, started),
             ballot_order=to_int(item.get("orden")),
         )
         candidate_rows.append(((-(votes or 0), candidate.party_code or "", candidate.ballot_order or 0), candidate))
@@ -662,7 +728,10 @@ def build_count(
     previous_count = None
     if previous_entry is not None:
         previous_count = PreviousCount(
-            call=previous_entry.get("convocatoria"), **_totals(previous_entry, BASELINE_SOURCE)
+            call=previous_entry.get("convocatoria"),
+            **_totals(previous_entry, BASELINE_SOURCE),
+            baseline_source=BASELINE_SOURCE,
+            provisional_turnout_pct=_pct(previous_entry.get("participacion"), "pro"),
         )
     change = None
     if started and nested is not None and isinstance(nested.get("delta"), dict):

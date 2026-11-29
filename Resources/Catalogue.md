@@ -79,7 +79,7 @@ Every figure exists in two versions. Choose one with `data_source`.
 
 The source used is always returned in `data_source` and in `source.data_source`. Previous-election
 figures (the `07-23` baseline of totals, turnout and party comparisons) are always the definitive
-count, as the official website shows them; current figures and their deltas use the selected source.
+count, as the official website shows them; current figures and their deltas use the selected source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas. A Senate candidate's `elected` is `null` until the selected source has started counting.
 
 ## Levels
 

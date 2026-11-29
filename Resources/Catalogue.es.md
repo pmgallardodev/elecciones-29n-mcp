@@ -85,7 +85,12 @@ Cada cifra existe en dos versiones. Se elige con `data_source`.
 El origen utilizado se devuelve siempre en `data_source` y en `source.data_source`. Las cifras de la
 elección anterior (la referencia `07-23` de totales, participación y comparación por candidatura) son
 siempre el escrutinio definitivo, como las muestra la web oficial; las cifras actuales y sus diferencias
-usan el origen elegido.
+usan el origen elegido. Cada referencia lleva `baseline_source: "def"`; las de participación incluyen también
+`provisional_turnout_pct`, la cifra de la noche electoral de 2023, que es la comparable con la
+participación provisional de esta noche (la definitiva incluye el voto exterior). Cuando varias
+candidaturas de 2023 corresponden a una del 29N, sus cifras se suman (`codes` las enumera); las
+candidaturas que no vuelven a presentarse no tienen diferencias. El campo `elected` de un candidato al
+Senado es `null` hasta que el origen elegido haya empezado a escrutar.
 
 ## Niveles
 

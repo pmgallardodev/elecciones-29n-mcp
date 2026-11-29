@@ -410,6 +410,13 @@ class PreviousTurnout(BaseModel):
     time: Optional[str] = None
     votes: Optional[int] = None
     turnout_pct: Optional[float] = None
+    baseline_source: Optional[str] = Field(
+        default=None, description="Data source of the 2023 baseline figures ('def', the definitive count)."
+    )
+    provisional_turnout_pct: Optional[float] = Field(
+        default=None,
+        description="2023 provisional (election night) turnout at the same time, when published.",
+    )
     delta_votes: Optional[int] = None
     delta_turnout_pct: Optional[float] = None
 
@@ -441,12 +448,21 @@ class PartyComparison(BaseModel):
     """The counterpart candidacy in the previous election and the change."""
 
     call: Optional[str] = None
-    code: Optional[str] = None
+    code: Optional[str] = Field(default=None, description="Code of the first 2023 counterpart.")
+    codes: list[str] = Field(
+        default_factory=list,
+        description="Codes of every 2023 counterpart; their figures are summed when there are several.",
+    )
     acronym: Optional[str] = None
     votes: Optional[int] = None
     votes_pct: Optional[float] = None
     seats: Optional[int] = None
-    delta_votes: Optional[int] = None
+    baseline_source: Optional[str] = Field(
+        default=None, description="Data source of the 2023 baseline figures ('def', the definitive count)."
+    )
+    delta_votes: Optional[int] = Field(
+        default=None, description="None before counting starts and for candidacies that do not run again."
+    )
     delta_votes_pct: Optional[float] = None
     delta_seats: Optional[int] = None
 
@@ -469,7 +485,10 @@ class CandidateResult(BaseModel):
     party_acronym: Optional[str] = None
     votes: Optional[int] = None
     votes_pct: Optional[float] = None
-    elected: Optional[bool] = None
+    elected: Optional[bool] = Field(
+        default=None,
+        description="Elected senator for the selected source; None until that source has started counting.",
+    )
     ballot_order: Optional[int] = None
 
 
@@ -494,6 +513,16 @@ class PreviousCount(CountTotals):
     """Final totals of the previous election in the same territory."""
 
     call: Optional[str] = None
+    baseline_source: Optional[str] = Field(
+        default=None, description="Data source of the 2023 baseline figures ('def', the definitive count)."
+    )
+    provisional_turnout_pct: Optional[float] = Field(
+        default=None,
+        description=(
+            "2023 provisional (election night) turnout. 'turnout_pct' is the definitive one, which "
+            "includes voters abroad: compare tonight's provisional turnout with this figure."
+        ),
+    )
 
 
 class CountInfo(CountTotals):
