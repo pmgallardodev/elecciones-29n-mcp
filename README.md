@@ -46,6 +46,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Gemini CLI, Zed
 
 - **Real data, not memory.** Every figure is read from the official results website when the tool is called.
 - **Phase-aware.** The server knows whether turnout or votes are being published and tells the assistant not to report party results before the count starts.
+- **Built for election night.** Sort territories and keep the top N, follow one party everywhere, break a party down by province, list every elected senator and compare tonight's count with the 2023 election night.
 - **Always sourced.** Each result carries a `source` object with the publisher, the official page, the API URLs read, the phase, the data source (provisional or definitive) and the time the data was retrieved.
 - **Typed.** Every tool declares an `outputSchema` and returns `structuredContent`, plus a `next_step` hint for the assistant.
 
@@ -403,7 +404,7 @@ Built-in behaviour (not configurable):
 
 > **Verified on 2026-11-29** against each vendor's documentation, release notes or source code (see [Sources](#sources)). MCP support changes quickly: check the source before relying on a cell.
 
-Every application listed here can call the seven tools. The tables show what else works:
+Every application listed here can call the nine tools. The tables show what else works:
 
 | Column | Meaning |
 | --- | --- |
@@ -572,36 +573,49 @@ One primary source per application, checked on 2026-11-29.
 - "Give me the turnout of every province of Andalucía."
 - "How many seats does each party have in the Congreso right now, and how much has been counted?"
 - "Which party is winning in each province?"
+- "In which provinces is the last seat closest?"
+- "Which municipalities of Madrid had the highest turnout?"
+- "Where did VOX grow most vs 2023 in Badajoz?"
+- "How is PSOE doing in each province?"
+- "How does PP's vote tonight compare with the 2023 election night?"
 - "Who was elected senator for Madrid?"
+- "List every elected senator."
+- "Are the official per-polling-station results files published yet?"
 - "Which polling stations does my polling place have, and can I see the tally sheet of one of them?"
 - "How does Compromís appear in the results, and what is its acronym and color?"
 
 ## Available tools
 
-The server exposes seven read-only tools. It is stateless: the tools are chained by passing the `scope_id` values that the search returns (and the polling station codes that `elecciones29n_get_polling_stations` returns). Every tool except `elecciones29n_get_status` takes a single `params` object.
+The server exposes nine read-only tools. It is stateless: the tools are chained by passing the `scope_id` values that the search returns (and the polling station codes that `elecciones29n_get_polling_stations` returns). Every tool except `elecciones29n_get_status` takes a single `params` object.
 
 | Step | Tool | Description |
 | --- | --- | --- |
-| 1 | `elecciones29n_get_status` | Publication status: current phase (0 constitution, 1 turnout, 2 count), turnout update announced by the configuration (indicative), active data source (`pro` provisional or `def` definitive), whether tally sheets are published, official alert and data versions. Takes no arguments. |
+| 1 | `elecciones29n_get_status` | Publication status: current phase (0 constitution, 1 turnout, 2 count), turnout update announced by the configuration (indicative), active data source (`pro` provisional or `def` definitive), whether tally sheets are published, official alert, official download links (`downloads`, once published) and data versions. Takes no arguments. |
 | 2 | `elecciones29n_search_scopes` | Finds territories (scopes) by name or official territory code, ignoring accents, case and word order. Returns `scope_id`, `code`, level, `parents` (to tell homonyms apart), `child_levels` and the official page. With `level=110` it finds polling places; with `parent_scope_id` (a municipality) and `level=110` it lists the polling places of that municipality (`polling_places` gives how many it has). |
-| 3 | `elecciones29n_get_scope_results` | Results of one territory: polling stations constituted, turnout updates compared with 2023 and, from phase 2, vote totals, parties (votes, %, seats, change vs 2023; Senate candidacies give seats only), Senate candidates and the 2023 Senate count as a separate table, the share of the census counted (the website headline) and, in Congreso provinces, the duel for the last seat. Optionally summarizes every child territory of one level. During the count, constitution and turnout come from the election-day snapshot. |
-| 4 | `elecciones29n_get_winners_map` | The winning or leading candidacy of every child territory of a scope (for example, each province of Spain), with its seats and the share of the census counted, plus a tally per candidacy. Each entry says whether it is the official winner, an inferred leader or a tie. Phase 2 only. |
-| 5 | `elecciones29n_list_parties` | Candidacies of the 29N call (code, acronym, name, color and group), optionally filtered by a word of the name or acronym. |
-| 6 | `elecciones29n_get_polling_stations` | Polling stations of one polling place (level 110): code, short label (district-section-letter) and whether each one has been counted. |
-| 7 | `elecciones29n_get_tally_sheet` | Metadata of the tally sheet (*acta*) of one polling station (send and processing dates, size, SHA-256) and the URI of the resource that serves the PDF. Only when the website publishes tally sheets. |
+| 3 | `elecciones29n_get_scope_results` | Results of one territory: polling stations constituted, turnout updates compared with 2023 and, from phase 2, vote totals, parties (votes, %, seats, change vs 2023; Senate candidacies give seats only), Senate candidates and the 2023 Senate count as a separate table, the share of the census counted (the website headline) and, in Congreso provinces, the duel for the last seat. Optionally summarizes every child territory of one level: sorted (`children_sort_by`, top N with `children_limit`), following one party (`children_party`) and, with `children_detail="full"`, with every candidacy of each child and its 2023 share. Congreso parties also carry the 2023 election-night figures (`provisional_*`) for a like-for-like comparison tonight. During the count, constitution and turnout come from the election-day snapshot. |
+| 4 | `elecciones29n_get_winners_map` | The winning or leading candidacy of every child territory of a scope (for example, each province of Spain), with its seats and the share of the census counted, plus a tally per candidacy. Each entry says whether it is the official winner, an inferred leader or a tie. It can sort the territories (`sort_by`, `order`, top N with `limit`) and follow one party (`party`). Phase 2 only. |
+| 5 | `elecciones29n_get_party_breakdown` | One candidacy, widened to its group (PSOE includes PSC), in España and in every province: votes, %, seats, rank, 2023 share and change, from one request. Congreso only. Phase 2 only. |
+| 6 | `elecciones29n_get_elected` | Every elected senator (name, candidacy, votes, constituency), the senators per candidacy and the progress of every Senate constituency, in one call and without a `scope_id`. For the Congreso it says that the names of elected deputies are not published. Phase 2 only. |
+| 7 | `elecciones29n_list_parties` | Candidacies of the 29N call (code, acronym, name, color and group), optionally filtered by a word of the name or acronym. |
+| 8 | `elecciones29n_get_polling_stations` | Polling stations of one polling place (level 110): code, short label (district-section-letter) and whether each one has been counted. |
+| 9 | `elecciones29n_get_tally_sheet` | Metadata of the tally sheet (*acta*) of one polling station (send and processing dates, size, SHA-256) and the URI of the resource that serves the PDF. Only when the website publishes tally sheets. |
 
 Parameters (all inside `params`):
 
 | Tool | Parameters |
 | --- | --- |
 | `elecciones29n_search_scopes` | `queries` (1–15 terms; required unless `parent_scope_id` is given), `chamber` (`congreso` default \| `senado`), `level` (number or name, optional), `parent_scope_id` (optional: only the territories directly below that scope), `limit` (1–100, default 20) |
-| `elecciones29n_get_scope_results` | `scope_id` (24 hex characters, required), `chamber`, `data_source` (`auto` default \| `pro` \| `def`), `children_level` (number or name, optional), `children_limit` (1–500, default 60) |
-| `elecciones29n_get_winners_map` | `scope_id` (required), `level` (number or name, required; `circunscripciones` for every Senate constituency), `chamber`, `data_source`, `limit` (1–1000, default 200) |
+| `elecciones29n_get_scope_results` | `scope_id` (24 hex characters, required), `chamber`, `data_source` (`auto` default \| `pro` \| `def`), `children_level` (number or name, optional), `children_limit` (1–500, default 60, applied after the sort), `children_sort_by` (`name`, `turnout_pct`, `delta_turnout_pct`, `census_counted_pct`, `total_votes`, `leader_votes_pct`, `party_votes_pct`, `party_delta_pct`, `last_seat_votes_short`), `children_order` (`asc` \| `desc`), `children_party` (code, acronym or name words), `children_detail` (`summary` default \| `full`); the `children_*` options need `children_level` |
+| `elecciones29n_get_winners_map` | `scope_id` (required), `level` (number or name, required; `circunscripciones` for every Senate constituency), `chamber`, `data_source`, `limit` (1–1000, default 200, applied after the sort), `sort_by` (`name`, `census_counted_pct`, `turnout_pct`, `winner_votes_pct`, `winner_seats`, `party_votes_pct`, `last_seat_votes_short`), `order` (`asc` \| `desc`), `party` |
+| `elecciones29n_get_party_breakdown` | `party` (code, acronym or name words, required), `chamber` (`congreso` only), `data_source`, `sort_by` (`name`, `votes_pct`, `seats`, `delta_votes_pct`, `census_counted_pct`), `order` |
+| `elecciones29n_get_elected` | `chamber` (`senado` \| `congreso`, required), `data_source` |
 | `elecciones29n_list_parties` | `chamber`, `query` (optional, up to 100 characters) |
 | `elecciones29n_get_polling_stations` | `scope_id` (a level-110 polling place, required), `chamber`, `data_source` |
 | `elecciones29n_get_tally_sheet` | `mesa_code` (polling station code such as `2807903650A`, required), `chamber` |
 
 Levels can be given as a number or a name in Spanish or English: `1` nacional, `20` comunidad, `30` provincia, `70` isla, `90` municipio, `100` distrito, `110` local. See the [catalogue](Resources/Catalogue.md#levels).
+
+Sorting is descending by default, except `name` and `last_seat_votes_short` (closest last-seat races first); territories without the value go last. A party given as `children_party` or `party` is widened to its group (PSOE includes PSC, PSdeG-PSOE...). See [Sorting and following a party](Resources/Catalogue.md#sorting-and-following-a-party).
 
 The server also publishes two resources:
 
@@ -651,7 +665,7 @@ sequenceDiagram
 
 Every result includes `next_step`, a short instruction that tells the assistant what to report and what to call next (for example, not to report party results while the count has not started).
 
-All seven tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
+All nine tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
 
 ### Recommended order
 
@@ -664,9 +678,11 @@ inputs and, when one is missing or wrong, answers with an error that says which 
 | 2 | `elecciones29n_search_scopes` | Names or official territory codes of the places the user mentions. |
 | 3 | `elecciones29n_get_scope_results` | A `scope_id` from step 2 and, optionally, a `children_level` from its `child_levels`. |
 | 4 | `elecciones29n_get_winners_map` | A `scope_id` from step 2 and a `level` from its `child_levels`. Phase 2 only. |
-| 5 | `elecciones29n_list_parties` | Nothing, or a word of a party name or acronym. Any time. |
-| 6 | `elecciones29n_get_polling_stations` | The `scope_id` of a polling place (level 110) from step 2. |
-| 7 | `elecciones29n_get_tally_sheet` | A polling station `code` from step 6, once `scrutiny_records_available` is `true`. |
+| 5 | `elecciones29n_get_party_breakdown` | A party code, acronym or name. Congreso, phase 2 only. |
+| 6 | `elecciones29n_get_elected` | A `chamber` (`senado` or `congreso`); no `scope_id`. Phase 2 only. |
+| 7 | `elecciones29n_list_parties` | Nothing, or a word of a party name or acronym. Any time. |
+| 8 | `elecciones29n_get_polling_stations` | The `scope_id` of a polling place (level 110) from step 2. |
+| 9 | `elecciones29n_get_tally_sheet` | A polling station `code` from step 8, once `scrutiny_records_available` is `true`. |
 
 ## Available data
 
@@ -676,8 +692,9 @@ stations, with every figure in its provisional and definitive versions and the 2
 the comparison baseline.
 
 See [`Resources/Catalogue.md`](Resources/Catalogue.md) for the chambers, election calls, phases, data
-sources, levels, example identifiers, polling station codes, official website routes and API
-endpoints, plus a glossary.
+sources, the comparison with 2023, levels, sort keys and party focus, elected members, official
+downloads, example identifiers, polling station codes, official website routes and API endpoints, plus
+a glossary.
 
 ## MCP protocol compliance
 
@@ -697,13 +714,13 @@ The server is a small package under `src/elecciones29n_mcp/`:
 | File | Role |
 | --- | --- |
 | `server.py` | Entry point (`elecciones29n-mcp`) and transport selection. |
-| `tools.py` | The MCP server instance, the instructions resource, the tally sheet resource template and the seven tools. |
+| `tools.py` | The MCP server instance, the instructions resource, the tally sheet resource template and the nine tools. |
 | `client.py`, `cache.py` | HTTP client for the results API (retries, concurrency limit, version-aware cache) and in-memory TTL cache. |
 | `models.py` | Pydantic input and output models (the source of every `outputSchema`). |
 | `utils.py` | Territory search, provisional/definitive value selection and payload normalization. |
 | `config.py` | Environment variables, election constants and the instruction text. |
 
-`Resources/elecciones29n_mcp_instructions.md` is the usage guide the server sends to the client; it is bundled into the package.
+`Resources/elecciones29n_mcp_instructions.md` is the usage guide the server sends to the client; it is bundled into the package. Its first 600 characters hold the mandatory rules and its first 4,096 the nine tools and the key semantics, because some clients pass only the start of the instructions to the model (see the **Instructions** column of [Compatible applications](#compatible-applications)); keep that order when you edit it.
 
 Install the dependencies (including the development group) and run the tests:
 
@@ -743,8 +760,14 @@ The tests use trimmed copies of real responses in `tests/fixtures/`, synthetic p
 - **Winners.** A territory has no winner until the selected data source shows positive current figures (census or polling stations counted, or votes). `winner_basis` says whether the winner is the one marked by the website (`official`), a leader computed from seats and votes (`inferred_leader`), a `tie` (the website marks a tie by seats, as it shows "Empate": winner marker `0`, `tied_by_seats` of 2 or more, or the two best rows level in seats; also when the two best rows are equal in seats and votes; no winner is reported and the tally skips it), or `no_party_data` (counting started but no candidacy row has votes or seats yet). Children summaries of `elecciones29n_get_scope_results` use the same decision (`leader_basis`).
 - **Last seat.** When the website publishes the duel for the last seat (Congreso provinces), `count.last_seat` gives the candidacy that holds it (`holder`), the closest challenger (`challenger`), the votes and percentage points it lacks (`challenger_votes_short`, `challenger_pct_short`) and the website rating of that margin (`margin_level`: `very_tight`, `tight` or `comfortable`, from `ajuste` 0, 1 and 2). Night children and winners map entries carry the same `last_seat` per province, read from the map already fetched (no extra request). It is `null` where the website does not publish it (for example Senate constituencies) and before counting.
 - **Children and hidden counts.** Each child gives the 2023 turnout to compare with: `previous_turnout_pct` (on day maps the one at the same time of day; on night maps the final 2023 turnout, definitive, with voters abroad), `previous_provisional_turnout_pct` (2023 election night) and `delta_turnout_pct` (the website change against `previous_turnout_pct`). Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published.
+- **Sorting and party focus.** `children_limit` and the winners map `limit` apply after the sort, so they keep the top N; territories without the sort value go last. Summary rows (the night children map and the winners map) list only the top 3 candidacies of each territory, so `party_result: null` there means the party is not among them, never zero. An ambiguous or unknown party is an error.
+- **Full children detail.** `children_detail="full"` gives every candidacy of each child with its 2023 share and change, several times larger than the summary: on large areas pass a party and a small `children_limit`. Its rows carry no website winner marker, so `leader_basis` is `inferred_leader` or `tie`, never `official`. For the provinces of España (Congreso) it is read from the website home payload in one request (turnout included); the summary stays on the winners map, which carries the tie markers. If the full data cannot be read the summary is returned with `children_warning`.
+- **Party breakdown.** `elecciones29n_get_party_breakdown` is Congreso only (Senate votes are per candidate). State each territory's `census_counted_pct` with its figures.
+- **Elected members.** `elecciones29n_get_elected` names senators only: the website never publishes the names of elected deputies (`names_published: false`). `elected` is `null` before counting; while counting the elected flags follow the current count and can change, so they are provisional. Provinces in `unavailable_breakdowns` are missing (their island constituencies could not be read). Eivissa and Formentera formed one constituency in 2023 and elect one senator each in 2026 (their `note`). Senators designated by the regional parliaments are not part of these results.
+- **Night-to-night comparison.** Election-night figures leave out the vote from abroad (CERA), which only the definitive count adds (`count.cera_note`). Compare tonight's provisional count with the 2023 provisional figures (`provisional_turnout_pct` and each Congreso party's `provisional_votes`, `provisional_votes_pct`, `provisional_seats`; the `provisional_delta_*` fields are computed by this server, only for `pro` once counting has started) and the final count with the 2023 definitive ones (the official `delta_*`, as on the website). For the Senado only seats are kept.
+- **Official downloads.** `elecciones29n_get_status` lists the download links of the website (`downloads`, such as the "Resultados de mesa" per-polling-station results files) once they are published, with `downloads_note` until then. The tools do not read the files.
 - **Polling stations and tally sheets.** `elecciones29n_get_polling_stations` and `elecciones29n_get_tally_sheet` use endpoints inferred from the website code (`getScopesLocalMesa`, `getImagen`) that were not published yet when they were written: they are **not validated live**. Tally sheets are capped at 10 MB, accepted as PDF, JPEG, PNG or TIFF (detected by signature; URL-safe or unpadded base64 is tolerated) and served as resources; their figures are not machine-read. A bare list of polling stations is accepted as well as `{"mapa": [...]}`. If the election-day turnout snapshot cannot be read during the count, `next_step` states the failure class (for example `Error 403`).
-- **Not exposed.** Results per polling place or polling station (the website does not publish them: its API answers 403), and therefore no `official_url` for polling places (`null` in `elecciones29n_search_scopes`; `source.official_url` is the municipality page), logos and candidate portraits, map geometry, downloadable files, and other presentation-only assets of the website: translation files (`/assets/locales/{lng}/{ns}.json`), versioned shared assets (`/shared-assets/...`: logos, `-leader` portraits, `topojson` maps including `real_{level}` variants), the live video stream and the markup of official alerts (the alert text is returned by `elecciones29n_get_status`).
+- **Not exposed.** Results per polling place or polling station (the website does not publish them: its API answers 403), and therefore no `official_url` for polling places (`null` in `elecciones29n_search_scopes`; `source.official_url` is the municipality page), logos and candidate portraits, map geometry, the contents of the downloadable files (their links are in `downloads`), and other presentation-only assets of the website: translation files (`/assets/locales/{lng}/{ns}.json`), versioned shared assets (`/shared-assets/...`: logos, `-leader` portraits, `topojson` maps including `real_{level}` variants), the live video stream and the markup of official alerts (the alert text is returned by `elecciones29n_get_status`).
 - **Official links.** `official_url` points to routes of the website's single-page app. The website answers those URLs with HTTP 404 and the app shell, which then renders the page in a browser; tools that only check the HTTP status may report them as broken.
 - **Unofficial client.** The API is the website's own backend. It is not documented as a public API and can change or block automated clients without notice.
 - **Comparisons.** Previous-election figures refer to the general election of 23 July 2023 (call `07-23`).
