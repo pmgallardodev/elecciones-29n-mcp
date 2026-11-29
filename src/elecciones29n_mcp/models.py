@@ -671,7 +671,8 @@ class WinnerEntry(BaseModel):
     winner_basis: WinnerBasis = Field(
         description=(
             "'official' (winner marked by the website for the selected source), 'inferred_leader' (computed "
-            "here: most seats, then votes), 'tie' (the two best rows are equal in seats and votes), "
+            "here: most seats, then votes), 'tie' (the website marks a tie by seats, or the two best rows are "
+            "equal in seats and votes; no winner is reported), "
             "'no_party_data' (counting started but no candidacy row has votes or seats yet) or "
             "'not_started' (nothing counted yet in the selected source)."
         )
@@ -694,11 +695,11 @@ class WinnerEntry(BaseModel):
     turnout_pct: Optional[float] = None
     tied_by_votes: Optional[int] = Field(
         default=None,
-        description="Candidacies tied in votes as reported by the website (any position, not only first place).",
+        description="Candidacies tied in votes as reported by the website (informative only).",
     )
     tied_by_seats: Optional[int] = Field(
         default=None,
-        description="Candidacies tied in seats as reported by the website (any position, not only first place).",
+        description="Candidacies sharing the most seats as reported by the website (1 = single winner, 2+ = tie).",
     )
 
 

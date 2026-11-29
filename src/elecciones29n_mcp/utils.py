@@ -56,9 +56,10 @@ DATA_SOURCE_LABELS = {"pro": "provisional", "def": "definitive"}
 # official website does; current figures and deltas use the selected source.
 BASELINE_SOURCE = "def"
 
-# Party code used by the API for placeholder rows (candidacies of the previous call
-# without a counterpart in this one).
-PLACEHOLDER_PARTY_CODE = "00"
+# Party codes the API uses as placeholders, never as a candidacy: "00" marks the rows of
+# previous-call candidacies without a counterpart in this one, and "0" is the winner
+# marker ('partidoGanador') of a territory without a single winner (a tie).
+PLACEHOLDER_PARTY_CODES = frozenset({"0", "00"})
 
 
 class InvalidConfigError(ValueError):
@@ -130,11 +131,11 @@ def _positive(*values: Optional[float]) -> bool:
 
 
 def is_current_party_code(code: Any) -> bool:
-    """False for missing codes and the '00' placeholder rows of the API."""
+    """False for missing codes and the placeholder codes of the API ('0' and '00')."""
     if code is None or isinstance(code, bool):
         return False
     text = str(code).strip()
-    return bool(text) and text != PLACEHOLDER_PARTY_CODE
+    return bool(text) and text not in PLACEHOLDER_PARTY_CODES
 
 
 def _previous_entries(entries: Any) -> list[dict]:
@@ -841,11 +842,11 @@ def build_children(
     return children
 
 
-def _official_winner_code(value: Any, source: str) -> Optional[str]:
-    """Party code of a 'partidoGanador' marker for 'source', or None if absent or malformed.
+def _winner_marker_code(value: Any, source: str) -> Optional[str]:
+    """Raw party code of a 'partidoGanador' marker for 'source' (placeholders included).
 
     Accepted shapes: a code ('1' or 1), an object with 'codigo', or either of them
-    qualified by data source ({'pro': ..., 'def': ...}). Anything else is ignored.
+    qualified by data source ({'pro': ..., 'def': ...}). Anything else gives None.
     """
     if isinstance(value, dict) and ("pro" in value or "def" in value):
         value = value.get(source)
@@ -855,24 +856,36 @@ def _official_winner_code(value: Any, source: str) -> Optional[str]:
         return None
     if isinstance(value, int):
         value = str(value)
-    if not isinstance(value, str) or not is_current_party_code(value):
+    if not isinstance(value, str) or not value.strip():
         return None
     return value.strip()
+
+
+def _official_winner_code(value: Any, source: str) -> Optional[str]:
+    """Party code of a 'partidoGanador' marker for 'source', or None if absent, malformed or a placeholder."""
+    code = _winner_marker_code(value, source)
+    return code if is_current_party_code(code) else None
 
 
 def _is_tie(escrutinio: dict, rows: list[dict], source: str) -> tuple[bool, Optional[int], Optional[int]]:
     """(tie for first place, candidacies tied in votes, candidacies tied in seats) of a map entry.
 
-    The reported counters ('hayEmpate', 'numParEmpatados*') are kept as information only:
-    nothing shows they refer to first place, so a tie is declared only when the two best
-    published rows are equal in seats and votes.
+    The website declares a tie by seats, as the live maps show: 'numParEmpatadosCargos' is
+    the number of candidacies sharing the most seats (1 when a single party wins). Senate
+    constituencies carry no counters; there the placeholder winner marker ('0') with the two
+    best rows level in seats is the tie signal. Two best rows equal in seats and votes are
+    also a tie. 'numParEmpatadosVotos' alone never declares one.
     """
     tied_votes = to_int(pick(escrutinio.get("numParEmpatadosVotos"), source)) or None
     tied_seats = to_int(pick(escrutinio.get("numParEmpatadosCargos"), source)) or None
-    computed = len(rows) >= 2 and all(
-        _num(rows[0].get(key), source) == _num(rows[1].get(key), source) for key in ("cargos", "votos")
-    )
-    return computed, tied_votes, tied_seats
+
+    def level(*keys: str) -> bool:
+        return len(rows) >= 2 and all(_num(rows[0].get(k), source) == _num(rows[1].get(k), source) for k in keys)
+
+    marker = _winner_marker_code(escrutinio.get("partidoGanador"), source)
+    placeholder_marker = marker is not None and not is_current_party_code(marker)
+    tie = (tied_seats or 0) >= 2 or level("cargos", "votos") or (placeholder_marker and level("cargos"))
+    return tie, tied_votes, tied_seats
 
 
 @dataclass(frozen=True)

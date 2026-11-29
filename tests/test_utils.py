@@ -476,13 +476,19 @@ def test_ties_are_reported_instead_of_a_winner(load_fixture, congreso, parties):
     entry = build_winners(computed, "pro", parties, 2, congreso)[0]
     assert entry.winner_basis == "tie" and entry.winner is None
     assert tally_winners([entry]) == []
-    # Reported tie counters alone do not prove a tie for first place (two minor candidacies can be
-    # tied): with untied top rows the leader is still reported, and the counters are kept as info.
+    # 'numParEmpatadosCargos' counts the candidacies sharing the most seats (1 with a single
+    # winner on the live maps): 2 or more is the tie the website shows, as it declares ties by seats.
     reported = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
-                             partidos=ROWS, numParEmpatadosVotos=2, numParEmpatadosCargos=2, hayEmpate=True)
+                             partidos=ROWS, numParEmpatadosVotos=0, numParEmpatadosCargos=2)
     entry = build_winners(reported, "pro", parties, 2, congreso)[0]
+    assert entry.winner_basis == "tie" and entry.winner is None
+    assert (entry.tied_by_votes, entry.tied_by_seats) == (None, 2)
+    # A votes counter alone does not declare a tie, and a single top party is not one.
+    single = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                           partidos=ROWS, numParEmpatadosVotos=2, numParEmpatadosCargos=1)
+    entry = build_winners(single, "pro", parties, 2, congreso)[0]
     assert entry.winner_basis == "inferred_leader" and entry.winner.code == "1"
-    assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 2)
+    assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 1)
 
 
 def test_positive_current_votes_start_the_count_of_a_map_entry(load_fixture, congreso, parties):
@@ -543,3 +549,51 @@ def test_children_expose_census_and_polling_stations_when_the_map_supplies_them(
     # The night winners map is percentage-only: no denominators are invented.
     night = build_children(load_fixture("scope_night_top_ganadores_map30")["mapa"], "pro", parties, 2, congreso)
     assert (night[0].census, night[0].polling_stations) == (None, None)
+
+
+# ---------------------------------------------------------------------------
+# Election night: ties marked by the website (live samples of 2026-11-29)
+# ---------------------------------------------------------------------------
+
+
+def test_website_tie_marker_is_a_tie_not_an_official_winner(load_fixture, congreso, parties):
+    # Badajoz (Congreso) was PSOE/PP 2-2: the website marks partidoGanador "0" and
+    # numParEmpatadosCargos 2, and shows "Empate" although the votes differ.
+    mapa = load_fixture("scope_count_top_ganadores_ties_map30")["mapa"]
+    coruna, badajoz = build_winners(mapa, "pro", parties, 2, congreso)
+    assert coruna.winner_basis == "official" and coruna.winner.code == "7"
+    assert badajoz.winner_basis == "tie"
+    assert badajoz.winner is None and badajoz.official_winner is None and badajoz.inferred_leader is None
+    assert badajoz.tied_by_seats == 2
+    assert [t.code for t in tally_winners([coruna, badajoz])] == ["7"]
+    children = build_children(mapa, "pro", parties, 2, congreso)
+    assert [(c.leader_basis, c.leading_party.code if c.leading_party else None) for c in children] == [
+        ("official", "7"),
+        ("tie", None),
+    ]
+
+
+def test_placeholder_winner_with_top_seats_level_is_a_tie(load_fixture, senado, parties):
+    # Senate constituencies carry no tie counters: the placeholder winner plus the two best
+    # candidacies level in seats is how the website signals the tie.
+    mapa = load_fixture("scope_count_senado_circuns_ties")["mapa"]
+    badajoz, coruna = build_winners(mapa, "pro", parties, 3, senado)
+    assert badajoz.winner_basis == "tie" and badajoz.winner is None
+    assert coruna.winner_basis == "official" and coruna.winner.code == "7"
+    assert [t.code for t in tally_winners([badajoz, coruna])] == ["7"]
+
+
+def test_placeholder_winner_without_a_tie_falls_back_to_the_leader(load_fixture, congreso, parties):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                         partidoGanador={"codigo": "0"}, partidos=ROWS)
+    entry = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert entry.official_winner is None
+    assert entry.winner_basis == "inferred_leader" and entry.winner.code == "1"
+
+
+def test_tally_never_counts_placeholder_codes(load_fixture, congreso, parties):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                         partidoGanador="0", partidos=[])
+    entries = build_winners(mapa, "pro", parties, 2, congreso)
+    assert entries[0].winner is None
+    assert tally_winners(entries) == []

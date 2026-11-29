@@ -1,0 +1,294 @@
+{
+  "mapa": [
+    {
+      "id": {
+        "scopeId": "0000000000000000000005fa",
+        "eleccion": 2
+      },
+      "nombre": "A CORUÑA",
+      "codigo": "15",
+      "envio": 133,
+      "isCircuns": 1,
+      "nivel": 30,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 115827,
+              "def": 115827
+            },
+            "cargos": {
+              "pro": 4,
+              "def": 4
+            },
+            "porcentaje": {
+              "pro": 43.01,
+              "def": 43.01
+            }
+          },
+          {
+            "codigo": "54",
+            "votos": {
+              "pro": 73168,
+              "def": 73168
+            },
+            "cargos": {
+              "pro": 3,
+              "def": 3
+            },
+            "porcentaje": {
+              "pro": 27.17,
+              "def": 27.17
+            }
+          },
+          {
+            "codigo": "56",
+            "votos": {
+              "pro": 46152,
+              "def": 46152
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 17.13,
+              "def": 17.13
+            }
+          }
+        ],
+        "votosTotales": {
+          "pro": 272018,
+          "def": 272018
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 37.25,
+          "def": 37.25
+        },
+        "participacion": {
+          "pro": 78.67,
+          "def": 78.67
+        },
+        "partidoGanador": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 4,
+            "def": 4
+          },
+          "votos": {
+            "pro": 115827,
+            "def": 115827
+          },
+          "porcentaje": {
+            "pro": 43.01,
+            "def": 43.01
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": {
+          "siglas": "VOX",
+          "color": null,
+          "codigo": "6",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "nombre": "VOX",
+          "votos": {
+            "pro": 23196,
+            "def": 23196
+          },
+          "porcentaje": {
+            "pro": 8.61,
+            "def": 8.61
+          },
+          "orden": 2,
+          "votosFaltantes": 1194,
+          "porcentajeFaltante": 0.44,
+          "ajuste": 0
+        },
+        "partidoGanadorCargos": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 4,
+            "def": 4
+          },
+          "votos": {
+            "pro": 115827,
+            "def": 115827
+          },
+          "porcentaje": {
+            "pro": 43.01,
+            "def": 43.01
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "partidoUltimoEscano": {
+          "codigo": "54",
+          "cargos": {
+            "pro": 3,
+            "def": 3
+          },
+          "votos": {
+            "pro": 73168,
+            "def": 73168
+          },
+          "porcentaje": {
+            "pro": 27.17,
+            "def": 27.17
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "cargos": 8,
+        "numParEmpatadosVotos": 0,
+        "numParEmpatadosCargos": 1
+      }
+    },
+    {
+      "id": {
+        "scopeId": "000000000000000000000276",
+        "eleccion": 2
+      },
+      "nombre": "BADAJOZ",
+      "codigo": "06",
+      "envio": 133,
+      "isCircuns": 1,
+      "nivel": 30,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 80391,
+              "def": 80391
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 38.38,
+              "def": 38.38
+            }
+          },
+          {
+            "codigo": "1",
+            "votos": {
+              "pro": 80073,
+              "def": 80073
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 38.22,
+              "def": 38.22
+            }
+          },
+          {
+            "codigo": "6",
+            "votos": {
+              "pro": 35654,
+              "def": 35654
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 17.02,
+              "def": 17.02
+            }
+          }
+        ],
+        "votosTotales": {
+          "pro": 213467,
+          "def": 213467
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 49.97,
+          "def": 49.97
+        },
+        "participacion": {
+          "pro": 79.25,
+          "def": 79.25
+        },
+        "partidoGanador": {
+          "codigo": "0",
+          "cargos": null,
+          "votos": null,
+          "porcentaje": null,
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": {
+          "siglas": "PP",
+          "color": null,
+          "codigo": "7",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "nombre": "PARTIDO POPULAR",
+          "votos": {
+            "pro": 80391,
+            "def": 80391
+          },
+          "porcentaje": {
+            "pro": 38.38,
+            "def": 38.38
+          },
+          "orden": 6,
+          "votosFaltantes": 26572,
+          "porcentajeFaltante": 12.68,
+          "ajuste": 2
+        },
+        "partidoGanadorCargos": {
+          "codigo": "0",
+          "cargos": null,
+          "votos": null,
+          "porcentaje": null,
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        "partidoUltimoEscano": {
+          "codigo": "6",
+          "cargos": {
+            "pro": 1,
+            "def": 1
+          },
+          "votos": {
+            "pro": 35654,
+            "def": 35654
+          },
+          "porcentaje": {
+            "pro": 17.02,
+            "def": 17.02
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [],
+          "partidosEnfrentamiento": null
+        },
+        "cargos": 5,
+        "numParEmpatadosVotos": 0,
+        "numParEmpatadosCargos": 2
+      }
+    }
+  ]
+}

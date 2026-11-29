@@ -1,0 +1,244 @@
+{
+  "mapa": [
+    {
+      "id": {
+        "scopeId": "000000000000000000000276",
+        "eleccion": 3
+      },
+      "nombre": "Badajoz",
+      "codigo": "06",
+      "envio": 31,
+      "isCircuns": 1,
+      "nivel": 0,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "85",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          },
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 2,
+              "def": 2
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          },
+          {
+            "codigo": "6",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          }
+        ],
+        "votosTotales": {
+          "pro": 2280,
+          "def": 2280
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 0.54,
+          "def": 0.54
+        },
+        "participacion": {
+          "pro": 77.63,
+          "def": 77.63
+        },
+        "partidoGanador": {
+          "codigo": "0",
+          "cargos": {
+            "pro": 2,
+            "def": 2
+          },
+          "votos": null,
+          "porcentaje": null,
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": null,
+        "partidoGanadorCargos": null,
+        "partidoUltimoEscano": null,
+        "cargos": 4,
+        "numParEmpatadosVotos": null,
+        "numParEmpatadosCargos": null
+      }
+    },
+    {
+      "id": {
+        "scopeId": "0000000000000000000005fa",
+        "eleccion": 3
+      },
+      "nombre": "A Coruña",
+      "codigo": "15",
+      "envio": 31,
+      "isCircuns": 1,
+      "nivel": 0,
+      "escrutinio": {
+        "partidos": [
+          {
+            "codigo": "7",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 3,
+              "def": 3
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          },
+          {
+            "codigo": "98",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          },
+          {
+            "codigo": "56",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            }
+          }
+        ],
+        "votosTotales": {
+          "pro": 18724,
+          "def": 18724
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 2.64,
+          "def": 2.64
+        },
+        "participacion": {
+          "pro": 76.28,
+          "def": 76.28
+        },
+        "partidoGanador": {
+          "codigo": "7",
+          "cargos": {
+            "pro": 3,
+            "def": 3
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [
+            {
+              "apellido1": "Pardo",
+              "apellido2": "López",
+              "partido": null,
+              "cargo": true,
+              "nombre": "Adrián",
+              "votos": {
+                "pro": 8909,
+                "def": 8909
+              },
+              "orden": 3,
+              "porcentaje": {
+                "pro": 48.81,
+                "def": 48.81
+              },
+              "codigo": "00300071003"
+            },
+            {
+              "apellido1": "González",
+              "apellido2": "Vázquez",
+              "partido": null,
+              "cargo": true,
+              "nombre": "Marta",
+              "votos": {
+                "pro": 9024,
+                "def": 9024
+              },
+              "orden": 2,
+              "porcentaje": {
+                "pro": 49.44,
+                "def": 49.44
+              },
+              "codigo": "00300071002"
+            },
+            {
+              "apellido1": "Rey",
+              "apellido2": "Varela",
+              "partido": null,
+              "cargo": true,
+              "nombre": "José Manuel",
+              "votos": {
+                "pro": 9218,
+                "def": 9218
+              },
+              "orden": 1,
+              "porcentaje": {
+                "pro": 50.5,
+                "def": 50.5
+              },
+              "codigo": "00300071001"
+            }
+          ],
+          "partidosEnfrentamiento": null
+        },
+        "partidoCercano": null,
+        "partidoGanadorCargos": null,
+        "partidoUltimoEscano": null,
+        "cargos": 4,
+        "numParEmpatadosVotos": null,
+        "numParEmpatadosCargos": null
+      }
+    }
+  ]
+}

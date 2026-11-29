@@ -880,7 +880,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     WHAT IT RETURNS:
     - territories: per child: scope_id, code, name, 'count_started', 'winner_basis' ('official'
       winner marked by the website, 'inferred_leader' computed from seats then votes, 'tie' when
-      the two best rows are equal, 'no_party_data' when counting started without candidacy rows, or
+      the website marks a tie by seats (placeholder winner '0', 'numParEmpatadosCargos' >= 2) or the
+      two best rows are equal, 'no_party_data' when counting started without candidacy rows, or
       'not_started'), 'winner' (code, acronym, name, color, votes, votes_pct, seats; null while
       not started or tied), 'official_winner', 'inferred_leader', 'winner_seats',
       'seats_at_stake', 'census_counted_pct', 'turnout_pct' and the reported ties.
