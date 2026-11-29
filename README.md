@@ -15,6 +15,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for the publi
 
 [Quick start](#quick-start) ·
 [Connect a client](#connect-a-client) ·
+[Compatible applications](#compatible-applications) ·
 [Available tools](#available-tools) ·
 [Available data](#available-data)
 
@@ -26,7 +27,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for the publi
 
 Give your AI assistant direct access to the official 29N results.
 
-This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemini CLI, Zed and others) read the results that the Ministerio del Interior publishes on [resultados.29neleccionesgenerales.com](https://resultados.29neleccionesgenerales.com). Ask in plain language, for example *"What was the turnout in Madrid at 18:00, compared with 2023?"*, and the assistant will check the publication phase, find the territory, and answer with the official figures and a link to the official page.
+This server lets any MCP client (Claude, Codex, Cursor, VS Code, Gemini CLI, Zed and [many others](#compatible-applications)) read the results that the Ministerio del Interior publishes on [resultados.29neleccionesgenerales.com](https://resultados.29neleccionesgenerales.com). Ask in plain language, for example *"What was the turnout in Madrid at 18:00, compared with 2023?"*, and the assistant will check the publication phase, find the territory, and answer with the official figures and a link to the official page.
 
 > **Unofficial project.** This server is **not affiliated with, endorsed by or sponsored by the Ministerio del Interior** or any other public body. It reads the same public data that the official website shows. See [Data source and attribution](#data-source-and-attribution).
 
@@ -56,6 +57,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
   - [Run locally](#run-locally)
   - [Connect a client](#connect-a-client)
   - [Configuration](#configuration)
+- [Compatible applications](#compatible-applications)
 - [Example questions](#example-questions)
 - [Available tools](#available-tools)
   - [Recommended order](#recommended-order)
@@ -79,7 +81,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 2. Register the server in your client, for example with Claude Code:
 
    ```bash
-   claude mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp
+   claude mcp add -s user elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp
    ```
 
 3. Ask a question: *"What is the latest turnout in Spain for the 29N election?"*
@@ -132,23 +134,30 @@ To update an existing clone, run `git pull` and then `uv sync` again.
 
 ### Connect a client
 
-In the snippets below, replace `/path/to/elecciones29n-mcp` with the absolute path of your clone.
+In the snippets below, replace `/path/to/elecciones29n-mcp` with the absolute path of your clone. To see what each application supports, check [Compatible applications](#compatible-applications).
 
 #### Command-line clients (one line)
 
 | Client | Command |
 | --- | --- |
-| Claude Code | `claude mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Claude Code | `claude mcp add -s user elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | Codex (OpenAI) | `codex mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
-| VS Code | `code --add-mcp '{"name":"elecciones29n","command":"uv","args":["run","--directory","/path/to/elecciones29n-mcp","elecciones29n-mcp"]}'` |
 | Gemini CLI | `gemini mcp add -s user elecciones29n uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | Qwen Code | `qwen mcp add elecciones29n uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | GitHub Copilot CLI | `copilot mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | Grok Build (xAI) | `grok mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | OpenCode | `opencode mcp add --global elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | Amp | `amp mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Devin Desktop (formerly Windsurf) | `devin mcp add elecciones29n -s user -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Factory Droid | `droid mcp add elecciones29n "uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp"` |
+| Kiro CLI | `kiro-cli mcp add --name elecciones29n --command uv --args '["run","--directory","/path/to/elecciones29n-mcp","elecciones29n-mcp"]' --scope global` |
+| Auggie (Augment CLI) | `auggie mcp add elecciones29n --command uv --args "run --directory /path/to/elecciones29n-mcp elecciones29n-mcp"` |
+| VS Code (Local harness, deprecated) | `code --add-mcp '{"name":"elecciones29n","type":"stdio","command":"uv","args":["run","--directory","/path/to/elecciones29n-mcp","elecciones29n-mcp"]}'` |
 
-Grok Build also loads the servers in `~/.claude.json`, `.cursor/mcp.json` and `.mcp.json`, so it needs no extra step if the server is already set up for Claude Code or Cursor.
+- Without `-s user`, Claude Code and Gemini CLI register the server for the current project only. Qwen Code already uses the user scope by default.
+- Grok Build also loads the servers in `~/.claude.json`, `.cursor/mcp.json` and `.mcp.json`, so it needs no extra step if the server is already set up for Claude Code or Cursor.
+- The Cursor CLI (the `agent` command) has no `mcp add`: it reads the Cursor file listed below, and `agent mcp list` shows whether the server loaded.
+- `code --add-mcp` writes the configuration of the VS Code Local harness, which VS Code deprecates and removes in February 2027. Prefer the [`.mcp.json` file](#clients-with-their-own-format) of the default Copilot harness.
 
 #### Clients with a JSON file
 
@@ -170,17 +179,59 @@ Most clients read the same block. Paste it into the file for your client and res
 | Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Claude Desktop (Microsoft Store) | `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json` |
+| Claude Desktop (Linux) | `~/.config/Claude/claude_desktop_config.json` |
 | Cursor (editor and CLI) | `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project) |
-| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
-| Gemini CLI | `~/.gemini/settings.json` |
-| Kiro | `~/.kiro/settings/mcp.json` (user) or `.kiro/settings/mcp.json` (workspace) |
+| Devin Desktop (formerly Windsurf) | `~/.config/devin/mcp_config.json` (Windows: `%APPDATA%\devin\mcp_config.json`) or `.devin/mcp_config.json` (project) |
+| Gemini CLI and Gemini Code Assist (VS Code) | `~/.gemini/settings.json` |
+| Kiro (IDE and CLI) | `~/.kiro/settings/mcp.json` (user) or `.kiro/settings/mcp.json` (workspace) |
 | Antigravity | `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace) |
-| Cline, LM Studio and others | The client's MCP settings file (same `mcpServers` block) |
+| Junie (JetBrains) | `~/.junie/mcp/mcp.json` (user) or `.junie/mcp/mcp.json` (project) |
+| Trae | `.trae/mcp.json` (project; turn on **Enable Project MCP**) |
+| Cline | `cline_mcp_settings.json`, opened from **MCP Servers › Configure › Configure MCP Servers** (Cline CLI: `~/.cline/data/settings/cline_mcp_settings.json`) |
+| Continue | Any `.json` file with this block in `.continue/mcpServers/` (MCP works in agent mode only) |
+| LM Studio | `~/.lmstudio/mcp.json` (Windows: `%USERPROFILE%\.lmstudio\mcp.json`), also opened from **Program › Install › Edit mcp.json** |
+| BoltAI (macOS) | `~/.boltai/mcp.json` |
+| AnythingLLM | `anythingllm_mcp_servers.json` in the `storage/plugins` folder |
+| Warp | `~/.warp/.mcp.json` |
+| Kimi Code CLI | `~/.kimi-code/mcp.json` (user) or `.kimi-code/mcp.json` (project) |
 
-Some clients use a different format:
+- If Claude Desktop cannot start the server, set `"command"` to the absolute path of `uv` (the output of `which uv` on macOS and Linux, or `where uv` on Windows).
+- To use the [local HTTP mode](#run-locally) in Cline, set `"type": "streamableHttp"` next to `"url"`; without it, Cline connects with SSE.
+
+#### Clients with their own format
 
 <details>
-<summary>VS Code (<code>.vscode/mcp.json</code>): key <code>servers</code> and a <code>type</code></summary>
+<summary>VS Code with GitHub Copilot (<code>.mcp.json</code> or <code>~/.copilot/mcp-config.json</code>): key <code>mcpServers</code> with <code>type</code> and <code>tools</code></summary>
+
+This is the format of the default Copilot harness. Put it in `.mcp.json` at the root of the workspace, or in `~/.copilot/mcp-config.json` (the file GitHub Copilot CLI also uses) to load it in every workspace. `"tools": ["*"]` enables all the tools of the server.
+
+```json
+{
+	"mcpServers": {
+		"elecciones29n": {
+			"type": "stdio",
+			"command": "uv",
+			"args": ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"],
+			"tools": ["*"]
+		}
+	}
+}
+```
+
+</details>
+
+<details>
+<summary>VS Code Local harness (deprecated), Visual Studio and GitHub Copilot for JetBrains, Eclipse and Xcode: key <code>servers</code> and a <code>type</code></summary>
+
+| Client | Where |
+| --- | --- |
+| VS Code, Local harness | `.vscode/mcp.json` (workspace) or the user-profile `mcp.json`. Deprecated: VS Code removes the Local harness in February 2027. |
+| Visual Studio 2022 17.14 or later, Visual Studio 2026 | `%USERPROFILE%\.mcp.json`, or `.mcp.json` next to the solution |
+| GitHub Copilot for JetBrains | Copilot chat › **Agent** › tools icon › **Add MCP Tools** |
+| GitHub Copilot for Eclipse | **Preferences › GitHub Copilot › MCP** |
+| GitHub Copilot for Xcode | GitHub Copilot settings › **MCP** › **Edit Config** |
+
+On Copilot Business and Enterprise plans, an administrator must enable the **MCP servers in Copilot** policy, which is off by default.
 
 ```json
 {
@@ -205,6 +256,8 @@ command = "uv"
 args = ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
 ```
 
+Codex waits 10 seconds for a server to start. If the first start times out while `uv` installs the dependencies, add `startup_timeout_sec = 30` to the entry. This tip has not been tested with this server.
+
 </details>
 
 <details>
@@ -227,16 +280,35 @@ args = ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
 </details>
 
 <details>
-<summary>Muse Code (<code>~/.config/muse/settings.json</code>): key <code>mcp_servers</code> with <code>transport</code> and <code>schema_version</code></summary>
+<summary>Kilo Code (<code>kilo.jsonc</code>): key <code>mcp</code>, <code>type: "local"</code> and <code>command</code> as a list</summary>
 
-The file must include `"schema_version": 1`; if it already exists, add only the `mcp_servers` entry.
+Put it in `kilo.json` or `kilo.jsonc` at the root of the project (or in `.kilo/`), or in `~/.config/kilo/kilo.jsonc` to load it in every project. The server can also be added from **Settings › MCP**.
+
+```json
+{
+	"mcp": {
+		"elecciones29n": {
+			"type": "local",
+			"command": ["uv", "run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"],
+			"enabled": true
+		}
+	}
+}
+```
+
+</details>
+
+<details>
+<summary>Muse Code (<code>~/.config/muse/settings.json</code>): key <code>mcpServers</code> with <code>type</code> and <code>schema_version</code></summary>
+
+The file must include `"schema_version": 1`; if it already exists, add only the `mcpServers` entry. Older files use the legacy key `mcp_servers` (with `transport`); do not keep both keys in one file, because Muse Code then disables MCP for the session. A server's `mode` defaults to `required`, and the whole run aborts if a required server fails to start; set `"mode": "optional"` on the entry if the run should go on without it.
 
 ```json
 {
 	"schema_version": 1,
-	"mcp_servers": {
+	"mcpServers": {
 		"elecciones29n": {
-			"transport": "stdio",
+			"type": "stdio",
 			"command": "uv",
 			"args": ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
 		}
@@ -265,6 +337,8 @@ The file must include `"schema_version": 1`; if it already exists, add only the 
 <details>
 <summary>Goose (<code>~/.config/goose/config.yaml</code>): YAML under <code>extensions</code></summary>
 
+On Windows the file is `%APPDATA%\Block\goose\config\config.yaml`. Alternatively, run `goose configure` and choose **Add Extension › Command-line Extension**.
+
 ```yaml
 extensions:
   elecciones29n:
@@ -279,15 +353,33 @@ extensions:
 </details>
 
 <details>
-<summary>Crush (<code>~/.config/crush/crushrc</code>): <code>mcp add</code> command</summary>
+<summary>Crush (<code>~/.config/crush/crushrc</code>): an <code>mcp add</code> line in the file</summary>
 
-`--args` is repeated once per argument.
+Add this line to `~/.config/crush/crushrc` (Windows: `%USERPROFILE%\.config\crush\crushrc`). It is a crushrc builtin, not a shell command. `--args` is repeated once per argument.
 
 ```bash
 mcp add elecciones29n --command uv --args run --args --directory --args /path/to/elecciones29n-mcp --args elecciones29n-mcp
 ```
 
 </details>
+
+#### Clients configured in the app
+
+These clients add the server from their own settings screen. Use `uv` as the command and `run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` as the arguments, or paste the [JSON block](#clients-with-a-json-file) where the app offers an import.
+
+| Client | Where |
+| --- | --- |
+| Jan | **Settings › MCP Servers › +** |
+| Msty Studio | **Toolbox › Tools › Add New Tool**, then add the tool to a toolset |
+| Cherry Studio | **Settings › MCP Servers › Add**, or import the JSON block |
+| 5ire | The **Tools** screen |
+| Raycast | The **Install MCP Server** command (Raycast Pro) |
+| Chatbox | **Settings › MCP › Add Server** (Chatbox 1.14 or later) |
+| JetBrains AI Assistant | **Settings › Tools › AI Assistant › Model Context Protocol (MCP) › Add**, then paste the JSON block |
+| Augment Code | **Settings › MCP › Import from JSON**, then paste the JSON block |
+| Amazon Q Developer (IDE plugins) | Chat › tools icon › **+** |
+| LibreChat | **MCP Settings › Add MCP** for HTTP servers, or `mcpServers` in `librechat.yaml` for stdio |
+| Open WebUI | **Admin Settings › Integrations › External Tool Servers**, with the [local HTTP](#run-locally) URL `http://localhost:8000/mcp` (Open WebUI does not start stdio servers) |
 
 ### Configuration
 
@@ -306,6 +398,172 @@ Built-in behaviour (not configurable):
 - **Caching.** Responses are cached in memory (at most 256 entries; expired entries are dropped first, then the least recently used): the website configuration for 10 seconds; territory results for the website polling interval (30 seconds today); the territory tree and the candidacies catalogue for 6 hours, or until the configuration announces a new version. If a refreshed catalogue still carries the old version (the website copy lags behind its configuration), it is kept for 60 seconds before checking again. Concurrent requests for the same data share one upstream request. Tally sheet PDFs are kept for 5 minutes (at most 4).
 - **Retrieval time.** `source.fetched_at` is the time the data was actually retrieved from the website, so a cached answer keeps its original time.
 - **Retries.** Up to 3 attempts on HTTP 429, 502, 503 and 504 and on transport errors (timeouts, refused, reset or truncated connections), with exponential backoff or the `Retry-After` delay of 429/503 answers (at most 10 seconds). At most 8 requests run at the same time.
+
+## Compatible applications
+
+> **Verified on 2026-11-29** against each vendor's documentation, release notes or source code (see [Sources](#sources)). MCP support changes quickly: check the source before relying on a cell.
+
+Every application listed here can call the seven tools. The tables show what else works:
+
+| Column | Meaning |
+| --- | --- |
+| **Local stdio** | Starts the server on your machine with `uv run` ([Run locally](#run-locally)). |
+| **Local HTTP** | Connects to `http://localhost:8000/mcp` (`MCP_TRANSPORT=http`). |
+| **Hosted** | Connects to a public Streamable HTTP endpoint. Usable once the [hosted server](#hosted-server) is published. |
+| **Tally sheets** | The model can open a tally sheet by itself ([details](#tally-sheets-need-resource-support)). |
+| **Instructions** | The server's usage guide (`instructions`) reaches the model. |
+| **Setup** | Where the configuration is described in [Connect a client](#connect-a-client). |
+
+| Symbol | Meaning |
+| --- | --- |
+| ✅ | Supported. |
+| ◐ | Partial: the model can read resources, but the PDF does not reach it as a document (it is dropped, replaced by a placeholder or returned as base64 text). |
+| U | Only when you attach the resource or @-mention it yourself. |
+| ❌ | Not supported. |
+| ? | Unknown: not documented and not confirmed. |
+| ✂ 4,096 | Only the first 4,096 characters of the instructions reach the model. |
+| (512) | Passed to the model; the client's documentation says the first 512 characters should stand on their own. |
+| On demand | Instructions are loaded up front only for allowlisted servers. |
+| \* | Likely: seen in source code, release notes or issue reports, not stated in the documentation. |
+
+### Desktop chat apps
+
+| Application | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | Setup |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Desktop (macOS, Windows, Linux) | ✅ | ❌ | ✅ | ❌\* | ? local, ❌\* remote | [JSON file](#clients-with-a-json-file) |
+| LM Studio | ✅ | ✅\* | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Jan | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+| Msty Studio | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+| Cherry Studio | ✅\* | ✅\* | ✅\* | ? | ? | [In the app](#clients-configured-in-the-app) |
+| 5ire | ✅ | ✅\* | ✅\* | ✅\* | ? | [In the app](#clients-configured-in-the-app) |
+| BoltAI (macOS) | ✅ | ? | ? | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Raycast (macOS, Windows) | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+| Chatbox | ✅ | ✅\* | ✅\* | ? | ? | [In the app](#clients-configured-in-the-app) |
+| AnythingLLM | ✅ | ✅ | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| LibreChat (self-hosted) | ✅ | ✅ | ✅ | ? | ✅ | [In the app](#clients-configured-in-the-app) |
+| Open WebUI (self-hosted) | ❌ | ✅ | ✅ | ❌ | ✅ | [In the app](#clients-configured-in-the-app) |
+
+Claude Desktop reaches remote servers through custom connectors, which connect from Anthropic's cloud: they need the hosted endpoint, not a localhost URL. Its tally-sheet and instructions marks come from open issue reports ([#1247](https://github.com/anthropics/claude-ai-mcp/issues/1247), [#93](https://github.com/anthropics/claude-ai-mcp/issues/93)).
+
+### Web chat apps (remote only)
+
+| Application | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | Setup |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude.ai | ❌ | ❌ | ✅ | U\* | ❌\* | [Hosted](#waiting-for-the-hosted-endpoint) |
+| ChatGPT | ❌ | ❌ | ✅ | ? | ✅ (512) | [Hosted](#waiting-for-the-hosted-endpoint) |
+| Perplexity (web, Mac) | ❌ | ❌ | ✅ | ? | ? | [Hosted](#waiting-for-the-hosted-endpoint) |
+| Le Chat (Mistral) | ❌ | ❌ | ✅ | ❌ | ? | [Hosted](#waiting-for-the-hosted-endpoint) |
+| Gemini app | ❌ | ❌ | ✅\* | ? | ✅\* | [Hosted](#waiting-for-the-hosted-endpoint) |
+
+### IDEs and editors
+
+| Application | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | Setup |
+| --- | --- | --- | --- | --- | --- | --- |
+| VS Code with GitHub Copilot | ✅ | ✅ | ✅ | ? | On demand\* | [Own format](#clients-with-their-own-format) |
+| VS Code, Local harness (deprecated) | ✅ | ✅ | ✅ | U | ✅ | [Own format](#clients-with-their-own-format) |
+| Visual Studio 2022 17.14+ and 2026 (Windows) | ✅ | ✅ | ✅ | U | ✅\* | [Own format](#clients-with-their-own-format) |
+| JetBrains AI Assistant | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+| Junie (JetBrains) | ✅ | ✅ | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Cursor | ✅ | ✅ | ✅ | ✅\* | ? | [JSON file](#clients-with-a-json-file) |
+| Devin Desktop (formerly Windsurf) | ✅ | ✅ | ✅ | ? | ? | [Command line](#command-line-clients-one-line) |
+| Zed | ✅ | ✅ | ✅ | ❌ | ❌ | [Own format](#clients-with-their-own-format) |
+| Kiro | ✅ | ✅ | ✅ | U | ? | [JSON file](#clients-with-a-json-file) |
+| Antigravity | ✅ | ✅ | ✅ | ✅ CLI (`agy`), ? app | ✅\* | [JSON file](#clients-with-a-json-file) |
+| Trae (Windows, macOS) | ✅ | ✅ | ✅ | ❌ | ❌ | [JSON file](#clients-with-a-json-file) |
+| Eclipse (GitHub Copilot) | ✅ | ✅ | ✅ | ? | ? | [Own format](#clients-with-their-own-format) |
+
+Xcode 26.3 and later can likely use MCP servers through its built-in Claude Agent and Codex integrations; this was not confirmed in Apple's documentation. GitHub Copilot for Xcode is listed with the IDE extensions.
+
+### IDE extensions
+
+| Application | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | Setup |
+| --- | --- | --- | --- | --- | --- | --- |
+| Cline (VS Code, CLI) | ✅ | ✅ | ✅ | ? | ❌\* | [JSON file](#clients-with-a-json-file) |
+| Kilo Code | ✅ | ✅ | ✅ | ✅ | ✅ | [Own format](#clients-with-their-own-format) |
+| Continue (VS Code, JetBrains) | ✅ | ✅ | ✅ | ❌ (text resources only, through @-mention) | ❌\* | [JSON file](#clients-with-a-json-file) |
+| Augment Code (VS Code, JetBrains) | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+| GitHub Copilot for JetBrains | ✅ | ✅ | ✅ | ? | ? | [Own format](#clients-with-their-own-format) |
+| GitHub Copilot for Xcode (macOS) | ✅ | ✅ | ✅ | ? | ? | [Own format](#clients-with-their-own-format) |
+| Gemini Code Assist (VS Code, IntelliJ; preview) | ✅ | ✅ | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Amazon Q Developer (IDE plugins) | ✅ | ✅ | ✅ | ? | ? | [In the app](#clients-configured-in-the-app) |
+
+Cline is rolling out a new SDK-based extension that exposes only tools to the model; the legacy extension still has an `access_mcp_resource` tool. Amazon Q Developer IDE plugins are reported to reach end of support on 30 April 2027, with users moving to Kiro; this was not confirmed in the AWS documentation.
+
+### Command-line agents
+
+| Application | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | Setup |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | ✅ | ✅ | ✅ | ✅\* | ✂ 4,096 | [Command line](#command-line-clients-one-line) |
+| Codex CLI | ✅ | ✅ | ✅ | ◐ | ✅ (512) | [Command line](#command-line-clients-one-line) |
+| Gemini CLI | ✅ | ✅ | ✅ | ❌ (listed resources only) | ✅ | [Command line](#command-line-clients-one-line) |
+| Qwen Code | ✅ | ✅ | ✅ | ✅\* | ✅ | [Command line](#command-line-clients-one-line) |
+| GitHub Copilot CLI | ✅ | ✅ | ✅ | ? | On demand | [Command line](#command-line-clients-one-line) |
+| Grok Build (xAI) | ✅ | ✅ | ✅ | ✅\* | ✅\* | [Command line](#command-line-clients-one-line) |
+| OpenCode | ✅ | ✅ | ✅ | ✅ | ✅ | [Command line](#command-line-clients-one-line) |
+| Amp | ✅ | ✅ | ✅ | ? | ? | [Command line](#command-line-clients-one-line) |
+| Cursor CLI | ✅ | ✅ | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Goose | ✅ | ✅ | ✅ | ◐ | ✅ | [Own format](#clients-with-their-own-format) |
+| Crush | ✅ | ✅ | ✅ | ◐ | ❌\* | [Own format](#clients-with-their-own-format) |
+| Muse Code (Meta) | ✅ | ✅ | ✅ | ? | ? | [Own format](#clients-with-their-own-format) |
+| Warp | ✅ | ✅ | ✅ | ? | ? | [JSON file](#clients-with-a-json-file) |
+| Kimi Code CLI | ✅ | ✅ | ✅ | ❌ | ? | [JSON file](#clients-with-a-json-file) |
+| Factory Droid | ✅ | ✅ | ✅ | ? | ? | [Command line](#command-line-clients-one-line) |
+| Kiro CLI | ✅ | ✅ | ✅ | U | ? | [Command line](#command-line-clients-one-line) |
+| Auggie (Augment CLI) | ✅ | ✅ | ✅ | ? | ? | [Command line](#command-line-clients-one-line) |
+
+### Frameworks and SDKs
+
+For programmatic use. In the **Tally sheets** column, *model tool* means the framework gives the model a tool to read resources, and *your code* means it reads them only when your code asks.
+
+| Framework | Local stdio | Local HTTP | Hosted | Tally sheets | Instructions | How to connect |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Agent SDK | ✅ | ✅ | ✅ | Model tool (`ReadMcpResourceTool`, saves binary files to disk) | ✂ 4,096 | `mcpServers` option of `query()` |
+| OpenAI Agents SDK | ✅ | ✅ | ✅ | Your code (`read_resource`) | ? | `MCPServerStdio`, `MCPServerStreamableHttp` |
+| Google ADK | ✅ | ✅ | ✅ | Model tool with `use_mcp_resources=True` | ? | `McpToolset` |
+| Pydantic AI | ✅ | ✅ | ✅ | Your code (`read_resource`) | ✅ (`include_instructions=True`) | `MCPToolset` |
+| LlamaIndex | ✅ | ✅ | ✅ | Your code (`read_resource`) | ? | `McpToolSpec` with `BasicMCPClient` |
+| Vercel AI SDK | ✅ | ✅ | ✅ | Your code (`readResource`) | ✅ (`client.instructions`) | `createMCPClient` |
+| Microsoft Agent Framework | ✅ | ✅ | ✅ | ? | ? | `MCPStdioTool`, `MCPStreamableHTTPTool` |
+| LangChain | ✅ | ✅ | ✅ | ❌ (no resource wrapper yet) | ? | `MCPAdapter` in `langchain[mcp]` (beta) |
+| mcp-use | ✅ | ✅ | ✅ | Your code (`read_resource`) | ? | `MCPClient` |
+| Anthropic API (MCP connector) | ❌ | ❌ | ✅ | ❌ (tools only) | ? | `mcp_servers` with an `mcp_toolset` tool |
+| OpenAI Responses API (remote MCP) | ❌ | ❌ | ✅ | ? | ? | A tool of type `mcp` with `server_url` |
+
+### Tally sheets need resource support
+
+`elecciones29n_get_tally_sheet` returns the metadata of a tally sheet and a `resource_link`. The document itself (a PDF or an image) is a [resource](#available-tools) that the client must read with `resources/read`, and only some clients let the model do that on its own. Everything else works in every application above; only opening the tally sheet depends on this.
+
+- **The model opens the tally sheet itself:** OpenCode, Kilo Code and the Antigravity CLI; likely also Claude Code, Qwen Code, Grok Build, Cursor and 5ire. The Claude Agent SDK and Google ADK give the model a resource tool.
+- **The model reads resources, but the PDF does not reach it as a document:** Codex CLI, Goose and Crush.
+- **Only when you attach it yourself:** VS Code (Local harness), Visual Studio, Kiro and Kiro CLI; likely also Claude.ai.
+- **Not at all:** Zed, Trae, Continue (text resources only), Gemini CLI (listed resources only), Le Chat, Open WebUI and Kimi Code CLI; likely also Claude Desktop.
+
+### Waiting for the hosted endpoint
+
+These services connect to MCP servers from their own cloud, so they cannot reach `http://localhost:8000/mcp` or a stdio server. They can use this server once the [hosted endpoint](#hosted-server) is published:
+
+| Service | Where to add it | Requirements |
+| --- | --- | --- |
+| Claude.ai, and custom connectors in Claude Desktop | **Customize › Connectors › Add custom connector** | The Free plan allows one custom connector; on Team and Enterprise plans an Owner adds it |
+| ChatGPT | **Plugins › + › Add custom MCP server** (developer mode) | Business, Enterprise or Edu plan (Pro: read and fetch only) and the admin permission to create plugins with MCP servers |
+| Perplexity | **Plugins › Add custom › Add MCP connector** | In organizations, an admin must turn on "Allow members to add custom connectors" (off by default) |
+| Le Chat (Mistral) | **Connectors › + Add Connector › Custom MCP Connector** | Admins only |
+| Gemini app | Developer mode (`gemini.google.com/devmode`) | Limited rollout |
+| Anthropic API | `mcp_servers` parameter of the MCP connector (beta) | The URL must start with `https://` |
+| OpenAI Responses API | A tool of type `mcp` | A public URL, or a Secure MCP Tunnel |
+
+**Not listed:** Roo Code (repository archived in May 2026), Void (archived in June 2026), Aider (no built-in MCP client) and the Python `kimi-cli` (replaced by Kimi Code CLI). Windsurf is now Devin Desktop.
+
+### Sources
+
+One primary source per application, checked on 2026-11-29.
+
+- **Desktop chat apps:** [Claude Desktop](https://modelcontextprotocol.io/docs/develop/connect-local-servers) · [LM Studio](https://lmstudio.ai/docs/app/mcp) · [Jan](https://docs.jan.ai/desktop/mcp) · [Msty Studio](https://docs.msty.ai/studio/v3/toolbox/tools) · [Cherry Studio](https://github.com/CherryHQ/cherry-studio) · [5ire](https://github.com/nanbingxyz/5ire) · [BoltAI](https://help.boltai.com/en/articles/0378405-use-web-search-and-local-file-tools-in-boltai-v2) · [Raycast](https://manual.raycast.com/ai/model-context-protocol) · [Chatbox](https://docs.chatboxai.app/en/guides/mcp) · [AnythingLLM](https://docs.anythingllm.com/mcp-compatibility/overview) · [LibreChat](https://www.librechat.ai/docs/features/mcp) · [Open WebUI](https://docs.openwebui.com/features/extensibility/mcp.md)
+- **Web chat apps:** [Claude.ai](https://claude.com/docs/connectors/custom/remote-mcp) · [ChatGPT](https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-connectors) · [Perplexity](https://www.perplexity.ai/help-center/en/articles/11502712-local-and-remote-mcps-for-perplexity) · [Le Chat](https://docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-connectors) · [Gemini app](https://developers.google.com/connected-apps/mcp)
+- **IDEs and editors:** [VS Code](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) · [Visual Studio](https://learn.microsoft.com/en-us/visualstudio/ide/mcp-servers) · [JetBrains AI Assistant](https://www.jetbrains.com/help/ai-assistant/mcp.html) · [Junie](https://junie.jetbrains.com/docs/junie-cli-mcp-configuration.html) · [Cursor](https://cursor.com/docs/context/mcp) · [Devin Desktop](https://docs.devin.ai/cli/extensibility/mcp/configuration) · [Zed](https://zed.dev/docs/ai/mcp) · [Kiro](https://kiro.dev/docs/mcp/configuration/) · [Antigravity](https://antigravity.google/docs/mcp) · [Trae](https://docs.trae.ai/ide/add-mcp-servers) · [Eclipse](https://docs.github.com/en/copilot/how-tos/provide-context/use-mcp/extend-copilot-chat-with-mcp?tool=eclipse)
+- **IDE extensions:** [Cline](https://docs.cline.bot/mcp/configuring-mcp-servers) · [Kilo Code](https://kilo.ai/docs/features/mcp/using-mcp-in-kilo-code) · [Continue](https://docs.continue.dev/customize/deep-dives/mcp) · [Augment Code](https://docs.augmentcode.com/setup-augment/mcp) · [GitHub Copilot for JetBrains and Xcode](https://docs.github.com/en/copilot/how-tos/copilot-in-your-ide/customize-copilot/extend-copilot-with-tools-and-context/extend-copilot-chat-with-mcp) · [Gemini Code Assist](https://docs.cloud.google.com/gemini/docs/codeassist/use-agentic-chat-pair-programmer) · [Amazon Q Developer](https://docs.aws.amazon.com/amazonq/latest/qdeveloper-ug/mcp-ide.html)
+- **Command-line agents:** [Claude Code](https://code.claude.com/docs/en/mcp) · [Codex CLI](https://learn.chatgpt.com/docs/extend/mcp?surface=cli) · [Gemini CLI](https://geminicli.com/docs/tools/mcp-server/) · [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/mcp/) · [GitHub Copilot CLI](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-mcp-servers) · [Grok Build](https://docs.x.ai/build/features/mcp-servers) · [OpenCode](https://opencode.ai/docs/mcp-servers/) · [Amp](https://ampcode.com/docs/customize/mcp) · [Cursor CLI](https://cursor.com/docs/cli/mcp) · [Goose](https://goose-docs.ai/docs/getting-started/using-extensions) · [Crush](https://github.com/charmbracelet/crush/blob/main/docs/config/README.md) · [Muse Code](https://dev.meta.ai/docs/muse-code/extending) · [Warp](https://docs.warp.dev/agents/capabilities/mcp/) · [Kimi Code CLI](https://moonshotai.github.io/kimi-code/en/customization/mcp) · [Factory Droid](https://docs.factory.com/cli/configuration/mcp) · [Kiro CLI](https://kiro.dev/docs/reference/cli-commands/) · [Auggie](https://docs.augmentcode.com/cli/integrations)
+- **Frameworks and SDKs:** [Claude Agent SDK](https://code.claude.com/docs/en/agent-sdk/mcp) · [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/mcp/) · [Google ADK](https://adk.dev/tools-custom/mcp-tools/) · [Pydantic AI](https://pydantic.dev/docs/ai/mcp/client/) · [LlamaIndex](https://developers.llamaindex.ai/python/framework-api-reference/tools/mcp/) · [Vercel AI SDK](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools) · [Microsoft Agent Framework](https://learn.microsoft.com/en-us/agent-framework/agents/tools/local-mcp-tools) · [LangChain](https://docs.langchain.com/oss/python/langchain/mcp/index) · [mcp-use](https://docs.mcp-use.com/python/client/client-configuration) · [Anthropic API](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) · [OpenAI Responses API](https://developers.openai.com/api/docs/guides/tools-connectors-mcp)
 
 ## Example questions
 
