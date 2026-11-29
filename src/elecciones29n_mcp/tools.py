@@ -1,0 +1,801 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""MCP tools of the elecciones29n server.
+
+Defines the MCP server instance, the instructions resource and the five tools:
+1. elecciones29n_get_status
+2. elecciones29n_search_scopes
+3. elecciones29n_get_scope_results
+4. elecciones29n_get_winners_map
+5. elecciones29n_list_parties
+
+The server is stateless (MCP 2026-07-28): tools are chained through the
+explicit 'scope_id' values that the search returns.
+"""
+
+from datetime import datetime, timezone
+from typing import Any, Optional
+
+from mcp.server.caching import CacheHint
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from . import __version__
+from .client import api_get, api_get_versioned, handle_api_error
+from .config import (
+    BASE_URL,
+    CATALOG_TTL,
+    CHAMBERS,
+    CONFIG_TTL,
+    CURRENT_CALL,
+    PHASE_MOMENT,
+    PREVIOUS_CALL,
+    SCOPE_DATA_TTL,
+    WEB_URL,
+    Chamber,
+    instruction_text,
+)
+from .models import (
+    CIRCUNSCRIPCIONES,
+    GetScopeResultsInput,
+    GetWinnersMapInput,
+    LevelInfo,
+    ListPartiesInput,
+    ListPartiesOutput,
+    ScopeHeader,
+    ScopeMatch,
+    ScopeResultsOutput,
+    SearchScopesInput,
+    SearchScopesOutput,
+    SourceAttribution,
+    StatusOutput,
+    WinnersMapOutput,
+)
+from .utils import (
+    DATA_SOURCE_LABELS,
+    NomenclatorIndex,
+    PartyCatalog,
+    build_children,
+    build_constitution,
+    build_count,
+    build_status_fields,
+    build_turnout,
+    build_winners,
+    constituency_relation,
+    official_scope_url,
+    phase_label,
+    tally_winners,
+    to_int,
+)
+
+# ---------------------------------------------------------------------------
+# API paths
+# ---------------------------------------------------------------------------
+
+CONFIG_PATH = "/backend-difu/web/getConfig"
+NOMENCLATOR_PATH = "/backend-difu/nomenclator/getNomenclator"
+PARTIES_PATH = "/backend-difu/nomenclator/getPartidosColorAgrup"
+_SCOPE_DATA = "/backend-difu/scope/data"
+
+
+def scope_data_path(scope_id: str, chamber: Chamber, moment: int, level: Optional[int] = None) -> str:
+    """Path of the scope data of one territory, with an optional children map level."""
+    base = f"{_SCOPE_DATA}/getScopeData/{scope_id}/{chamber.order}/{chamber.elec}/{moment}"
+    return f"{base}/0" if level is None else f"{base}/1/{level}"
+
+
+def winners_path(scope_id: str, chamber: Chamber, level: Any) -> str:
+    """Path of the winners map of the children of a scope (night data only)."""
+    if level == CIRCUNSCRIPCIONES:
+        return f"{_SCOPE_DATA}/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{chamber.order}/{chamber.elec}/1/1"
+    return f"{_SCOPE_DATA}/getScopeDataTopPartidosGanadores/{scope_id}/{chamber.order}/{chamber.elec}/1/1/{level}"
+
+
+# ---------------------------------------------------------------------------
+# Server instance
+# ---------------------------------------------------------------------------
+
+# tools/list and resources/* never change while the server runs: clients may cache them.
+_STATIC_HINT = CacheHint(ttl_ms=3_600_000, scope="public")
+
+mcp = MCPServer(
+    "elecciones29n_mcp",
+    title="29N election results (Spain)",
+    instructions=instruction_text,
+    website_url=WEB_URL,
+    version=__version__,
+    cache_hints={
+        "tools/list": _STATIC_HINT,
+        "resources/list": _STATIC_HINT,
+        "resources/read": _STATIC_HINT,
+    },
+    # The server publishes no change notifications.
+    subscriptions=False,
+)
+
+
+def _annotations(title: str) -> ToolAnnotations:
+    return ToolAnnotations(
+        title=title,
+        read_only_hint=True,
+        destructive_hint=False,
+        idempotent_hint=True,
+        open_world_hint=True,
+    )
+
+
+@mcp.resource(
+    "elecciones29n://instructions",
+    name="instructions",
+    title="elecciones29n MCP user guide",
+    description="How to use the elecciones29n tools: flow, identifiers, phases, attribution rules.",
+    mime_type="text/markdown",
+)
+def get_instructions() -> str:
+    """Return the instruction manual of the elecciones29n MCP server."""
+    return instruction_text
+
+
+# ---------------------------------------------------------------------------
+# Shared loaders
+# ---------------------------------------------------------------------------
+
+
+class CatalogCache:
+    """Search structures built from the cached nomenclator and candidacies payloads.
+
+    They are rebuilt only when the client hands over a different payload
+    (a new version announced by the config, or an expired cache entry).
+    """
+
+    def __init__(self) -> None:
+        self._nomenclator: Any = None
+        self._indexes: dict[str, NomenclatorIndex] = {}
+        self._parties_payload: Any = None
+        self._parties: Optional[PartyCatalog] = None
+
+    def indexes(self, payload: dict) -> dict[str, NomenclatorIndex]:
+        if payload is not self._nomenclator:
+            self._nomenclator = payload
+            self._indexes = {key: NomenclatorIndex(payload, chamber.elec) for key, chamber in CHAMBERS.items()}
+        return self._indexes
+
+    def parties(self, payload: dict) -> PartyCatalog:
+        if payload is not self._parties_payload or self._parties is None:
+            self._parties_payload = payload
+            self._parties = PartyCatalog(payload)
+        return self._parties
+
+
+CATALOGS = CatalogCache()
+
+
+async def _fetch(path: str, ttl: float) -> Any:
+    """GET through the shared client, turning failures into actionable tool errors."""
+    try:
+        return await api_get(path, ttl=ttl)
+    except ToolError:
+        raise
+    except Exception as e:
+        raise ToolError(handle_api_error(e)) from e
+
+
+async def _fetch_versioned(path: str, version_key: str, expected_version: Any) -> Any:
+    try:
+        return await api_get_versioned(path, CATALOG_TTL, version_key, expected_version)
+    except ToolError:
+        raise
+    except Exception as e:
+        raise ToolError(handle_api_error(e)) from e
+
+
+async def _load_config() -> dict:
+    config = await _fetch(CONFIG_PATH, CONFIG_TTL)
+    if not isinstance(config, dict):
+        raise ToolError("The results website returned an empty configuration. Please try again in a moment.")
+    return config
+
+
+async def _load_indexes(config: dict) -> dict[str, NomenclatorIndex]:
+    payload = await _fetch_versioned(NOMENCLATOR_PATH, "ver", config.get("versionNomenclator"))
+    if not isinstance(payload, dict):
+        raise ToolError("The results website returned an empty nomenclator. Please try again in a moment.")
+    return CATALOGS.indexes(payload)
+
+
+async def _load_parties(config: dict) -> PartyCatalog:
+    payload = await _fetch_versioned(PARTIES_PATH, "version", config.get("versionPartidosColor"))
+    if not isinstance(payload, dict):
+        raise ToolError("The results website returned an empty candidacies catalog. Please try again in a moment.")
+    return CATALOGS.parties(payload)
+
+
+def _scope_ttl(config: dict) -> float:
+    """Scope data lifetime: the website polling interval, or SCOPE_DATA_TTL."""
+    interval_ms = to_int((config.get("polling") or {}).get("interval_MS"))
+    return max(5.0, interval_ms / 1000) if interval_ms else SCOPE_DATA_TTL
+
+
+def _resolve_source(choice: str, status: dict) -> str:
+    return status["active_data_source"] if choice == "auto" else choice
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _source(
+    official_url: str,
+    paths: list[str],
+    phase: Optional[int] = None,
+    chamber: Optional[str] = None,
+    data_source: Optional[str] = None,
+) -> SourceAttribution:
+    return SourceAttribution(
+        website=WEB_URL,
+        official_url=official_url,
+        api_endpoints=[f"{BASE_URL}{p}" for p in paths],
+        chamber=chamber,
+        call=CURRENT_CALL,
+        data_source=data_source,
+        phase=phase,
+        phase_label=phase_label(phase) if phase is not None else None,
+        fetched_at=_now(),
+    )
+
+
+def _official_url(phase: int, chamber: str, scope_id: Optional[str], indexes: dict[str, NomenclatorIndex]) -> str:
+    """Official website page of a scope (phases 0-1 are published under the Congreso)."""
+    route_chamber = "congreso" if phase in (0, 1) else chamber
+    index = indexes[route_chamber].index_of(scope_id) if scope_id else None
+    return official_scope_url(WEB_URL, phase, CHAMBERS[route_chamber].slug, index)
+
+
+def _scope_node(index: NomenclatorIndex, scope_id: str, chamber: str) -> dict:
+    node = index.get(scope_id)
+    if node is None:
+        raise ToolError(
+            f"Unknown scope_id '{scope_id}' for the {CHAMBERS[chamber].name}. Call "
+            "'elecciones29n_search_scopes' with the territory name (and the same chamber) and use one "
+            "of the scope_id values it returns."
+        )
+    return node
+
+
+def _levels_text(index: NomenclatorIndex, levels: list[int]) -> str:
+    return ", ".join(f"{lvl} ({index.level_label(lvl)})" for lvl in levels)
+
+
+def _validate_child_level(index: NomenclatorIndex, node: dict, level: int, extra: str = "") -> None:
+    valid = index.child_levels(node)
+    if level in valid:
+        return
+    name = node.get("n")
+    if valid:
+        raise ToolError(
+            f"Level {level} ({index.level_label(level)}) is not available as children of '{name}'. "
+            f"Valid values: {_levels_text(index, valid)}{extra}."
+        )
+    hint = " For the Senado, level='circunscripciones' on España lists every Senate constituency." if extra else ""
+    raise ToolError(
+        f"'{name}' has no child levels that can be broken down. Search the smaller territories "
+        f"directly with 'elecciones29n_search_scopes'.{hint}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 1: status (getConfig)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_get_status",
+    title="Get 29N results publication status",
+    annotations=_annotations("Get 29N results publication status"),
+)
+async def elecciones29n_get_status() -> StatusOutput:
+    """
+    Use this tool FIRST for any question about Spain's general election of 29 November 2026
+    (29N): turnout, polling stations, votes, seats, winners, elected senators. It tells you what
+    the Ministerio del Interior has published so far. Never answer such questions from memory.
+
+    WHEN TO USE IT:
+    At the start of every conversation about 29N results, and again later to know whether new
+    data (a new turnout update, the start of the count, definitive results) is available.
+
+    INPUT PARAMETERS (What it receives):
+    None.
+
+    WHAT IT RETURNS:
+    - phase / phase_label: 0 constitution of polling stations, 1 voter turnout updates,
+      2 vote count (scrutiny). Party votes and seats exist only in phase 2.
+    - turnout_update: number of the latest turnout update (1 = 14:00, 2 = 18:00).
+    - active_data_source: 'pro' (provisional, election night) or 'def' (definitive).
+    - is_open, polling_active, polling_interval_seconds: publication state of the website.
+    - alert: official alert message in Spanish, if one is active. Relay it to the user.
+    - versions: data versions announced by the website.
+    - next_step: what to call next.
+    - source: attribution (official website, URL, phase, fetch time). Always cite it.
+
+    OPERATING NOTES:
+    - The figures change during election night: re-check the status before reporting a final result.
+    - Then use 'elecciones29n_search_scopes' to find the territory the user asks about."""
+    config = await _load_config()
+    fields = build_status_fields(config)
+    phase = fields["phase"]
+    source_label = DATA_SOURCE_LABELS[fields["active_data_source"]]
+    if phase == 0:
+        step = (
+            "Polling stations are being constituted: there are no turnout figures or votes yet. "
+            "Find the territory with 'elecciones29n_search_scopes', then call "
+            "'elecciones29n_get_scope_results' to report how many polling stations opened."
+        )
+    elif phase == 1:
+        step = (
+            f"Turnout update {fields['turnout_update']} is the latest one. Find the territory with "
+            "'elecciones29n_search_scopes', then call 'elecciones29n_get_scope_results' for turnout "
+            "(with the 2023 comparison). Votes are not counted until phase 2 (polls close at 20:00): "
+            "do not report party results yet."
+        )
+    else:
+        step = (
+            f"The vote count is published ({source_label} data). Find the territory with "
+            "'elecciones29n_search_scopes', then call 'elecciones29n_get_scope_results' for votes and "
+            "seats, or 'elecciones29n_get_winners_map' for the winner of every child territory. Always "
+            "state the percentage counted."
+        )
+    if fields["alert"]:
+        step = f"Relay the official alert to the user. {step}"
+    return StatusOutput(
+        **fields,
+        next_step=step,
+        source=_source(
+            official_scope_url(WEB_URL, phase, CHAMBERS["congreso"].slug, None),
+            [CONFIG_PATH],
+            phase=phase,
+            data_source=fields["active_data_source"],
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 2: scope search (getNomenclator)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_search_scopes",
+    title="Search 29N territories",
+    annotations=_annotations("Search 29N territories"),
+)
+async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopesOutput:
+    """
+    Use this tool to find the territory (scope) the user asks about: the whole country (España),
+    an autonomous community, a province, an island, a municipality, a municipal district or a
+    polling place. Every other results tool needs the 'scope_id' it returns.
+
+    WHEN TO USE IT:
+    After 'elecciones29n_get_status', whenever the user names a place, and to disambiguate
+    homonyms (e.g. Madrid the community, the province and the city).
+
+    INPUT PARAMETERS (What it receives):
+    - params.queries (list[str], 1-15 terms): names or official territory codes, searched in ONE call. Include
+      alternative spellings and official names (e.g. ['Alicante', 'Alacant'], ['Gerona', 'Girona']).
+      Matching ignores accents, case, articles and word order. Numeric terms match official territory codes.
+    - params.chamber ('congreso' default | 'senado'): the scope tree of that chamber.
+    - params.level (optional, number or name): 1 nacional, 20 comunidad, 30 provincia, 70 isla,
+      90 municipio, 100 distrito, 110 local.
+    - params.limit (1-100, default 20).
+
+    WHAT IT RETURNS:
+    - scopes: matches ordered by exactness and level. Each has 'scope_id' (pass it to the other
+      tools), 'code' (official territory code), 'name', 'level'/'level_label', 'parents' (enclosing territories
+      from the country down), 'child_levels' (levels accepted as 'children_level' or winners map
+      'level'), 'is_constituency' (electoral constituency of the chamber), 'matched_queries' and
+      'official_url'.
+    - total_matches / truncated: refine the terms or add 'level' when truncated.
+    - next_step and source.
+
+    OPERATING NOTES:
+    - Read 'parents' to pick the right homonym; ask the user if it is still ambiguous.
+    - Never build a scope_id yourself."""
+    config = await _load_config()
+    phase = build_status_fields(config)["phase"]
+    indexes = await _load_indexes(config)
+    index = indexes[params.chamber]
+    if not len(index):
+        raise ToolError("The nomenclator has no territories for this chamber yet. Please try again in a moment.")
+    results, total = index.search(params.queries, level=params.level, limit=params.limit)
+    scopes = [
+        ScopeMatch(
+            scope_id=str(node["c"]),
+            code=node.get("co"),
+            name=str(node.get("n") or ""),
+            level=to_int(node.get("l")) or 0,
+            level_label=index.level_label(node.get("l")),
+            parents=[index.to_ref(p) for p in index.parents(node)],
+            child_levels=[index.level_info(lvl) for lvl in index.child_levels(node)],
+            is_constituency=index.is_constituency(node),
+            constituency_relation=constituency_relation(node.get("ic")),
+            matched_queries=matched,
+            official_url=_official_url(phase, params.chamber, str(node["c"]), indexes),
+        )
+        for node, matched in results
+    ]
+    if not scopes:
+        step = (
+            "No territory matched. Retry with other spellings, the official or co-official name "
+            "(e.g. 'Illes Balears', 'Valencia/València', 'A Coruña') or the official territory code, and without the "
+            "level filter. If nothing matches, tell the user the territory was not found."
+        )
+    else:
+        step = (
+            "Pick the scope the user means (check 'parents' for homonyms) and call "
+            "'elecciones29n_get_scope_results' with its scope_id (add 'children_level' from "
+            "'child_levels' to break it down), or 'elecciones29n_get_winners_map' for the winner of "
+            "each child territory."
+        )
+        if total > len(scopes):
+            step += f" Only {len(scopes)} of {total} matches are shown: refine the terms or add 'level'."
+    return SearchScopesOutput(
+        chamber=params.chamber,
+        queries=params.queries,
+        level=params.level,
+        total_matches=total,
+        truncated=total > len(scopes),
+        scopes=scopes,
+        next_step=step,
+        source=_source(
+            _official_url(phase, params.chamber, None, indexes),
+            [CONFIG_PATH, NOMENCLATOR_PATH],
+            phase=phase,
+            chamber=params.chamber,
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 3: scope results (getScopeData)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_get_scope_results",
+    title="Get 29N results of a territory",
+    annotations=_annotations("Get 29N results of a territory"),
+)
+async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> ScopeResultsOutput:
+    """
+    Use this tool to get the official 29N figures of ONE territory: polling stations constituted,
+    turnout updates compared with 2023 and, once counting has started, votes, percentages and
+    seats of every candidacy (and Senate candidates).
+
+    WHEN TO USE IT:
+    After 'elecciones29n_search_scopes' returned the scope_id of the territory the user asks about.
+
+    INPUT PARAMETERS (What it receives):
+    - params.scope_id (str, required): 24-hex scope_id from 'elecciones29n_search_scopes'.
+    - params.chamber ('congreso' default | 'senado'): must match the chamber used in the search.
+    - params.data_source ('auto' default | 'pro' | 'def'): provisional or definitive figures;
+      'auto' uses the source the website marks as active.
+    - params.children_level (optional, number or name): also summarize every child territory of
+      that level. It must be one of the scope 'child_levels'.
+    - params.children_limit (1-500, default 60).
+
+    WHAT IT RETURNS:
+    - scope: name, official territory code, level, census, polling stations, parents and child_levels.
+    - constitution: polling stations opened/suspended (absolute and %).
+    - turnout: turnout updates (time, votes, %), each with 'published' and the 2023 figure at the
+      same time ('previous', with deltas). 'latest_published' is the one to report.
+    - count (phase 2): totals (votes, valid, blank, null, abstention, turnout), 'counted_pct',
+      'seats_at_stake', 'parties' (code, acronym, name, color, votes, votes_pct, seats and the
+      2023 counterpart with deltas), 'candidates' (Senado: votes and elected flag), 'previous'
+      totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
+    - children / children_total / children_truncated: per-child summary (turnout or count
+      progress and leading party) when 'children_level' was given.
+    - next_step and source (cite it, including data_source and fetched_at).
+
+    OPERATING NOTES:
+    - Never report party results before phase 2 or while 'count.started' is false.
+    - While counting, always say which percentage has been counted and that figures are provisional.
+    - Report figures exactly as returned; do not round seats or invent missing values."""
+    config = await _load_config()
+    status = build_status_fields(config)
+    phase = status["phase"]
+    source = _resolve_source(params.data_source, status)
+    indexes = await _load_indexes(config)
+    index = indexes[params.chamber]
+    node = _scope_node(index, params.scope_id, params.chamber)
+    if params.children_level is not None:
+        _validate_child_level(index, node, params.children_level)
+
+    chamber = CHAMBERS[params.chamber]
+    # Constitution and turnout (phases 0-1) are only published under the Congreso.
+    data_chamber = CHAMBERS["congreso"] if phase in (0, 1) else chamber
+    path = scope_data_path(params.scope_id, data_chamber, PHASE_MOMENT.get(phase, 1), params.children_level)
+    payload = await _fetch(path, _scope_ttl(config))
+    scope = payload.get("scope") if isinstance(payload, dict) else None
+    if not isinstance(scope, dict):
+        raise ToolError(
+            "The results website returned no data for this territory yet. Check the phase with "
+            "'elecciones29n_get_status' and try again in a few minutes."
+        )
+    parties = await _load_parties(config)
+
+    header = ScopeHeader(
+        scope_id=params.scope_id,
+        code=node.get("co"),
+        name=str(node.get("n") or scope.get("nombre") or ""),
+        level=to_int(node.get("l")) or 0,
+        level_label=index.level_label(node.get("l")),
+        is_constituency=index.is_constituency(node),
+        polling_stations=to_int(scope.get("numMesas")),
+        census=to_int(scope.get("censoINE")),
+        parents=[index.to_ref(p) for p in index.parents(node)],
+        child_levels=[index.level_info(lvl) for lvl in index.child_levels(node)],
+    )
+    constitution = build_constitution(scope.get("apertura"), source)
+    turnout = build_turnout(scope.get("avances"), source)
+    count = build_count(scope.get("escrutinio"), scope.get("escrutinioAnt"), source, parties, chamber.elec)
+
+    children = []
+    children_total = None
+    children_level: Optional[LevelInfo] = None
+    if params.children_level is not None:
+        children_level = index.level_info(params.children_level)
+        all_children = build_children(payload.get("mapa"), source, parties, chamber.elec, index)
+        children_total = len(all_children)
+        children = all_children[: params.children_limit]
+
+    steps = []
+    if phase == 0:
+        steps.append(
+            "Report the constitution of polling stations ('constitution'). Turnout updates are published "
+            "at 14:00 and 18:00: call 'elecciones29n_get_status' later."
+        )
+    elif phase == 1:
+        latest = turnout.latest_published if turnout else None
+        if latest is not None:
+            previous = latest.previous
+            comparison = (
+                f" ({previous.turnout_pct}% at the same time in {PREVIOUS_CALL})"
+                if previous and previous.turnout_pct is not None else ""
+            )
+            steps.append(f"Report the turnout of {latest.turnout_pct}% at {latest.time}{comparison}.")
+        else:
+            steps.append("No turnout update has been published yet for this territory.")
+        steps.append("Votes are not counted until phase 2 (from 20:00): do not report party results yet.")
+    elif count is None or not count.started:
+        steps.append(
+            "The vote count has not started yet for this territory: do not report party results. "
+            "Call this tool again in a few minutes."
+        )
+    else:
+        steps.append(
+            f"{count.counted_pct}% of polling stations counted. Report votes, percentages and seats from "
+            f"'count.parties' as {DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
+        )
+        if count.candidates:
+            steps.append("'count.candidates' lists Senate candidates; elected=true marks the elected senators.")
+    if params.children_level is not None:
+        steps.append("Use the scope_id of any child to drill down.")
+        if children_total and children_total > len(children):
+            steps.append(f"Only {len(children)} of {children_total} children are shown: raise children_limit.")
+    elif header.child_levels:
+        steps.append(
+            "To break it down, pass children_level (one of "
+            f"{_levels_text(index, index.child_levels(node))}) or call 'elecciones29n_get_winners_map'."
+        )
+    if params.chamber == "senado" and phase in (0, 1):
+        steps.append("Polling stations and turnout are common to both chambers and are published under the Congreso.")
+
+    return ScopeResultsOutput(
+        chamber=params.chamber,
+        phase=phase,
+        phase_label=status["phase_label"],
+        data_source=source,
+        scope=header,
+        constitution=constitution,
+        turnout=turnout,
+        count=count,
+        children_level=children_level,
+        children_total=children_total,
+        children_truncated=bool(children_total and children_total > len(children)),
+        children=children,
+        next_step=" ".join(steps),
+        source=_source(
+            _official_url(phase, params.chamber, params.scope_id, indexes),
+            [path],
+            phase=phase,
+            chamber=params.chamber,
+            data_source=source,
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 4: winners map (getScopeDataTopPartidosGanadores)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_get_winners_map",
+    title="Get 29N winners by territory",
+    annotations=_annotations("Get 29N winners by territory"),
+)
+async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMapOutput:
+    """
+    Use this tool to know which candidacy won (or leads) in EVERY child territory of a scope:
+    e.g. the winner in each province of Spain, or in each municipality of a province, with the
+    seats it obtained there and how much has been counted.
+
+    WHEN TO USE IT:
+    During or after the vote count (phase 2), for questions like "who won in each province",
+    "how many provinces did X win", or to draw a winners map.
+
+    INPUT PARAMETERS (What it receives):
+    - params.scope_id (str, required): parent territory from 'elecciones29n_search_scopes'
+      (España is '00000000000000000000000b').
+    - params.chamber ('congreso' default | 'senado').
+    - params.level (number or name, required): level of the children, one of the scope
+      'child_levels' (e.g. 30 'provincia' for España). For the Senado, 'circunscripciones' returns
+      every Senate constituency (provinces and islands).
+    - params.data_source ('auto' default | 'pro' | 'def').
+    - params.limit (1-1000, default 200).
+
+    WHAT IT RETURNS:
+    - territories: per child: scope_id, code, name, 'winner' (code, acronym, name, color, votes,
+      votes_pct, seats; null while nothing is counted), 'winner_seats', 'seats_at_stake',
+      'counted_pct' (census counted) and 'turnout_pct'.
+    - tally: territories won and seats per candidacy, most territories first.
+    - count_started, total, truncated, next_step and source.
+
+    OPERATING NOTES:
+    - Before phase 2 it returns no territories and explains why: winners do not exist until
+      votes are counted. Never infer winners from turnout.
+    - Seats in 'tally' are the seats won by each territory's winner only, not each party's total:
+      use 'elecciones29n_get_scope_results' on the parent scope for national seat totals."""
+    config = await _load_config()
+    status = build_status_fields(config)
+    phase = status["phase"]
+    source = _resolve_source(params.data_source, status)
+    indexes = await _load_indexes(config)
+    index = indexes[params.chamber]
+    node = _scope_node(index, params.scope_id, params.chamber)
+    chamber = CHAMBERS[params.chamber]
+
+    if params.level == CIRCUNSCRIPCIONES:
+        if params.chamber != "senado":
+            raise ToolError(
+                "level='circunscripciones' is only available for the Senado. For the Congreso the "
+                "constituencies are the provinces (plus Ceuta and Melilla): use level=30 on España."
+            )
+        level_label = "CIRCUNSCRIPCIONES"
+    else:
+        extra = ", or 'circunscripciones' (Senate constituencies)" if params.chamber == "senado" else ""
+        _validate_child_level(index, node, params.level, extra)
+        level_label = index.level_label(params.level)
+
+    scope_ref = index.to_ref(node)
+    official_url = _official_url(phase, params.chamber, params.scope_id, indexes)
+    if phase != 2:
+        return WinnersMapOutput(
+            chamber=params.chamber,
+            phase=phase,
+            phase_label=status["phase_label"],
+            data_source=source,
+            scope=scope_ref,
+            level=params.level,
+            level_label=level_label,
+            count_started=False,
+            total=0,
+            truncated=False,
+            next_step=(
+                f"The vote count has not started (current phase: {status['phase_label']}). Winners are "
+                "only published from phase 2, after polls close at 20:00: do not guess them. Use "
+                "'elecciones29n_get_scope_results' for turnout meanwhile and call "
+                "'elecciones29n_get_status' later."
+            ),
+            source=_source(official_url, [CONFIG_PATH], phase=phase, chamber=params.chamber, data_source=source),
+        )
+
+    path = winners_path(params.scope_id, chamber, params.level)
+    payload = await _fetch(path, _scope_ttl(config))
+    parties = await _load_parties(config)
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    entries = build_winners(mapa, source, parties, chamber.elec, index)
+    started = any(e.winner is not None or (e.counted_pct or 0) > 0 for e in entries)
+    shown = entries[: params.limit]
+    if not entries:
+        step = "No child territories were returned for this level. Check the scope and level and try again later."
+    elif not started:
+        step = (
+            "Counting has not produced results for these territories yet: do not report winners. "
+            "Call this tool again in a few minutes."
+        )
+    else:
+        step = (
+            f"Report each winner with its 'counted_pct' ({DATA_SOURCE_LABELS[source]} results). 'tally' sums "
+            "the territories won by each candidacy. For seat totals call 'elecciones29n_get_scope_results' "
+            "on the parent scope."
+        )
+        if len(entries) > len(shown):
+            step += f" Only {len(shown)} of {len(entries)} territories are shown: raise 'limit'."
+    return WinnersMapOutput(
+        chamber=params.chamber,
+        phase=phase,
+        phase_label=status["phase_label"],
+        data_source=source,
+        scope=scope_ref,
+        level=params.level,
+        level_label=level_label,
+        count_started=started,
+        total=len(entries),
+        truncated=len(entries) > len(shown),
+        territories=shown,
+        tally=tally_winners(entries),
+        next_step=step,
+        source=_source(official_url, [path], phase=phase, chamber=params.chamber, data_source=source),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 5: candidacies (getPartidosColorAgrup)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_list_parties",
+    title="List 29N candidacies",
+    annotations=_annotations("List 29N candidacies"),
+)
+async def elecciones29n_list_parties(params: ListPartiesInput) -> ListPartiesOutput:
+    """
+    Use this tool to list the candidacies (parties and coalitions) of the 29N call with their
+    official name, acronym and color, or to resolve how a party appears in the results.
+
+    WHEN TO USE IT:
+    When the user asks which parties run, or uses a name/acronym you need to match with the
+    'code' or 'acronym' of the results.
+
+    INPUT PARAMETERS (What it receives):
+    - params.chamber ('congreso' default | 'senado'): candidacies differ between chambers.
+    - params.query (optional str): words matched against name and acronym, ignoring accents and
+      case (e.g. 'psoe', 'sumar', 'compromis').
+
+    WHAT IT RETURNS:
+    - parties: code, acronym, name, color and group (agrupación) of each candidacy.
+    - total, call ('11-26'), next_step and source.
+
+    OPERATING NOTES:
+    - Candidacies that run under different names in some territories share the same 'group'.
+    - This catalog does not contain votes: use 'elecciones29n_get_scope_results' for results."""
+    config = await _load_config()
+    phase = build_status_fields(config)["phase"]
+    catalog = await _load_parties(config)
+    chamber = CHAMBERS[params.chamber]
+    rows = catalog.search(chamber.elec, CURRENT_CALL, params.query)
+    if rows:
+        step = (
+            "Use these acronyms and names when presenting results; 'code' matches the 'code' of the "
+            "parties in 'elecciones29n_get_scope_results'."
+        )
+    else:
+        step = (
+            f"No candidacy matched '{params.query}'. Retry with the acronym or another word of the name, "
+            "or omit 'query' to list every candidacy."
+        )
+    return ListPartiesOutput(
+        chamber=params.chamber,
+        call=CURRENT_CALL,
+        query=params.query,
+        total=len(rows),
+        parties=rows,
+        next_step=step,
+        source=_source(
+            official_scope_url(WEB_URL, phase, chamber.slug, None),
+            [CONFIG_PATH, PARTIES_PATH],
+            phase=phase,
+            chamber=params.chamber,
+        ),
+    )

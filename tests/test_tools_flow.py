@@ -1,0 +1,306 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Flow tests of the five tools with a fake results API (no network).
+
+The fake API serves the trimmed live samples of tests/fixtures/ at the paths
+listed in tests/fixtures/_manifest.json. The tool coroutines are called
+directly, and also through the MCP SDK in-memory client.
+"""
+
+import asyncio
+
+import httpx
+import pytest
+from conftest import read_fixture
+from mcp import Client
+from mcp.server.mcpserver.exceptions import ToolError
+
+from elecciones29n_mcp import tools
+from elecciones29n_mcp.config import WEB_URL
+from elecciones29n_mcp.models import (
+    GetScopeResultsInput,
+    GetWinnersMapInput,
+    ListPartiesInput,
+    SearchScopesInput,
+)
+
+SPAIN = "00000000000000000000000b"
+MADRID_PROVINCE = "000000000000000000000b0e"
+CONFIG_PATH = "/backend-difu/web/getConfig"
+
+
+class FakeApi:
+    """Fake results API: records every call and serves the fixtures by path."""
+
+    def __init__(self) -> None:
+        manifest = read_fixture("_manifest")
+        self.routes = {path: name.removesuffix(".json") for name, path in manifest["files"].items()}
+        self.phase = 1
+        self.overrides: dict[str, object] = {}
+        self.failures: dict[str, Exception] = {}
+        self.calls: list[str] = []
+        self.versioned: list[tuple[str, object]] = []
+
+    async def get(self, path, ttl=0, retries=3):
+        self.calls.append(path)
+        if path in self.failures:
+            raise self.failures[path]
+        if path in self.overrides:
+            return self.overrides[path]
+        if path not in self.routes:
+            raise AssertionError(f"unexpected path {path}")
+        payload = read_fixture(self.routes[path])
+        if path == CONFIG_PATH:
+            payload["numeroDeFase"] = self.phase
+        return payload
+
+    async def get_versioned(self, path, ttl, version_key, expected_version):
+        self.versioned.append((path, expected_version))
+        return await self.get(path, ttl)
+
+    def scope_calls(self):
+        return [c for c in self.calls if "/scope/data/" in c]
+
+
+@pytest.fixture
+def api(monkeypatch):
+    fake = FakeApi()
+    monkeypatch.setattr(tools, "api_get", fake.get)
+    monkeypatch.setattr(tools, "api_get_versioned", fake.get_versioned)
+    monkeypatch.setattr(tools, "CATALOGS", tools.CatalogCache())
+    return fake
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def html_error(status):
+    request = httpx.Request("GET", f"https://example.org{CONFIG_PATH}")
+    response = httpx.Response(status, request=request, headers={"content-type": "text/html"})
+    return httpx.HTTPStatusError("error", request=request, response=response)
+
+
+# ---------------------------------------------------------------------------
+# Status
+# ---------------------------------------------------------------------------
+
+
+def test_status_reports_phase_source_and_next_step(api):
+    status = run(tools.elecciones29n_get_status())
+    assert (status.phase, status.turnout_update, status.active_data_source) == (1, 1, "pro")
+    assert "elecciones29n_search_scopes" in status.next_step
+    assert status.source.official_url == f"{WEB_URL}/avances"
+    assert status.source.api_endpoints == [f"{tools.BASE_URL}{CONFIG_PATH}"]
+    assert status.source.phase == 1 and status.source.fetched_at
+
+
+def test_waf_403_becomes_an_actionable_tool_error(api):
+    api.failures[CONFIG_PATH] = html_error(403)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_status())
+    assert "WAF" in str(info.value) and "ELECCIONES29N_USER_AGENT" in str(info.value)
+
+
+# ---------------------------------------------------------------------------
+# Search
+# ---------------------------------------------------------------------------
+
+
+def test_search_scopes_returns_ids_parents_and_child_levels(api):
+    result = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["madrid"])))
+    assert [s.name for s in result.scopes] == ["Madrid", "MADRID", "Comunidad de Madrid"]
+    province = result.scopes[0]
+    assert province.scope_id == MADRID_PROVINCE
+    assert [p.name for p in province.parents] == ["España", "Comunidad de Madrid"]
+    assert [lvl.level for lvl in province.child_levels] == [70, 90]
+    assert province.is_constituency is True
+    assert province.official_url == f"{WEB_URL}/avances/3"
+    assert "elecciones29n_get_scope_results" in result.next_step
+    assert ("/backend-difu/nomenclator/getNomenclator", 14) in api.versioned
+
+
+def test_search_scopes_without_matches_suggests_retrying(api):
+    result = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["Narnia"])))
+    assert result.scopes == [] and result.total_matches == 0
+    assert "spellings" in result.next_step
+
+
+# ---------------------------------------------------------------------------
+# Scope results
+# ---------------------------------------------------------------------------
+
+
+def test_scope_results_during_turnout_phase_with_children(api):
+    result = run(tools.elecciones29n_get_scope_results(
+        GetScopeResultsInput(scope_id=SPAIN, children_level="provincia")))
+    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/0/1/30"]
+    assert result.scope.name == "España" and result.scope.census == 35953542
+    assert result.constitution.polling_stations_open_pct == 100.0
+    assert result.turnout.latest_published.turnout_pct == 45.74
+    assert result.count is None
+    assert result.children_level.label == "PROVINCIA"
+    assert len(result.children) == result.children_total == 4
+    assert "party results" in result.next_step
+    assert result.source.data_source == "pro"
+
+
+def test_scope_results_during_count_uses_night_data(api):
+    api.phase = 2
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/1/0"]
+    assert result.count.seats_at_stake == 350
+    assert result.count.started is False
+    assert "not started" in result.next_step
+    assert result.source.official_url == f"{WEB_URL}/escrutinio/congreso"
+
+
+def test_scope_results_for_the_senate_include_candidates(api):
+    api.phase = 2
+    result = run(tools.elecciones29n_get_scope_results(
+        GetScopeResultsInput(scope_id=MADRID_PROVINCE, chamber="senado", data_source="def")))
+    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{MADRID_PROVINCE}/2/3/1/0"]
+    assert len(result.count.candidates) == 4
+    assert result.data_source == "def" and result.source.chamber == "senado"
+    assert result.source.official_url == f"{WEB_URL}/escrutinio/senado/3"
+
+
+def test_invalid_children_level_lists_valid_levels_without_calling_the_api(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(
+            GetScopeResultsInput(scope_id=SPAIN, children_level=90)))
+    assert "20 (COMUNIDAD)" in str(info.value) and "30 (PROVINCIA)" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_unknown_scope_id_points_to_the_search_tool(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id="f" * 24)))
+    assert "elecciones29n_search_scopes" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_unpublished_scope_data_404_becomes_a_tool_error(api):
+    path = f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/0/0"
+    api.failures[path] = html_error(404)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert "not published" in str(info.value)
+
+
+# ---------------------------------------------------------------------------
+# Winners map
+# ---------------------------------------------------------------------------
+
+
+def test_winners_map_before_the_count_explains_instead_of_inventing(api):
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert result.count_started is False
+    assert result.territories == [] and result.tally == []
+    assert "not started" in result.next_step
+    assert api.scope_calls() == []
+
+
+def test_winners_map_during_the_count(api):
+    api.phase = 2
+    path = f"/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{SPAIN}/1/2/1/1/30"
+    payload = read_fixture("scope_night_top_ganadores_map30")
+    payload["mapa"][0]["escrutinio"]["porcCensoNocheEscrutado"] = {"pro": 61.2, "def": 0.0}
+    payload["mapa"][0]["escrutinio"]["partidos"] = [
+        {"codigo": "1", "cargos": {"pro": 4, "def": 0}, "votos": {"pro": 1000, "def": 0},
+         "porcentaje": {"pro": 41.0, "def": 0.0}},
+    ]
+    api.overrides[path] = payload
+    result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level="provincia")))
+    assert result.count_started is True
+    assert result.total == 4 and result.level_label == "PROVINCIA"
+    first = result.territories[0]
+    assert (first.name, first.winner.acronym, first.winner_seats, first.counted_pct) == ("A CORUÑA", "PSOE", 4, 61.2)
+    assert [(t.acronym, t.territories_won, t.seats) for t in result.tally] == [("PSOE", 1, 4)]
+
+
+def test_senate_constituencies_map(api):
+    api.phase = 2
+    result = run(tools.elecciones29n_get_winners_map(
+        GetWinnersMapInput(scope_id=SPAIN, chamber="senado", level="circunscripciones")))
+    assert api.scope_calls() == [
+        f"/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{SPAIN}/2/3/1/1"
+    ]
+    assert result.total == 4 and result.territories[1].name == "Alacant/Alicante"
+    assert result.count_started is False
+
+
+def test_winners_map_rejects_invalid_levels(api):
+    api.phase = 2
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level="circunscripciones")))
+    assert "level=30" in str(info.value)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=90)))
+    assert "30 (PROVINCIA)" in str(info.value)
+    assert api.scope_calls() == []
+
+
+# ---------------------------------------------------------------------------
+# Parties
+# ---------------------------------------------------------------------------
+
+
+def test_list_parties_with_and_without_query(api):
+    everything = run(tools.elecciones29n_list_parties(ListPartiesInput()))
+    assert everything.total == 4 and everything.call == "11-26"
+    psoe = run(tools.elecciones29n_list_parties(ListPartiesInput(query="socialista")))
+    assert [p.acronym for p in psoe.parties] == ["PSOE"]
+    senate = run(tools.elecciones29n_list_parties(ListPartiesInput(chamber="senado", query="progreso")))
+    assert senate.parties[0].code == "100"
+    assert senate.source.chamber == "senado"
+
+
+# ---------------------------------------------------------------------------
+# Through the MCP protocol (SDK in-memory client)
+# ---------------------------------------------------------------------------
+
+
+def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
+    async def scenario():
+        async with Client(tools.mcp) as client:
+            listed = await client.list_tools()
+            resources = await client.list_resources()
+            manual = await client.read_resource("elecciones29n://instructions")
+            return listed, resources, manual
+
+    listed, resources, manual = run(scenario())
+    by_name = {tool.name: tool for tool in listed.tools}
+    assert set(by_name) == {
+        "elecciones29n_get_status",
+        "elecciones29n_search_scopes",
+        "elecciones29n_get_scope_results",
+        "elecciones29n_get_winners_map",
+        "elecciones29n_list_parties",
+    }
+    for tool in by_name.values():
+        assert tool.output_schema is not None
+        assert {"next_step", "source"} <= set(tool.output_schema["required"])
+        assert tool.title
+        assert tool.annotations.read_only_hint is True
+        assert tool.annotations.destructive_hint is False
+        assert tool.annotations.idempotent_hint is True
+        assert tool.annotations.open_world_hint is True
+    assert [str(r.uri) for r in resources.resources] == ["elecciones29n://instructions"]
+    assert "elecciones29n_get_status" in manual.contents[0].text
+
+
+def test_tool_calls_return_structured_content_and_tool_errors(api):
+    async def scenario():
+        async with Client(tools.mcp) as client:
+            ok = await client.call_tool("elecciones29n_get_status", {})
+            bad = await client.call_tool(
+                "elecciones29n_get_scope_results", {"params": {"scope_id": "f" * 24}}
+            )
+            return ok, bad
+
+    ok, bad = run(scenario())
+    assert ok.is_error is False
+    assert ok.structured_content["phase"] == 1
+    assert ok.structured_content["source"]["website"] == WEB_URL
+    assert bad.is_error is True
+    assert "elecciones29n_search_scopes" in bad.content[0].text
