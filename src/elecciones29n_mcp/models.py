@@ -393,6 +393,23 @@ class ListPartiesInput(_InputModel):
     )
 
 
+class GetElectedInput(_InputModel):
+    """Parameters for listing the elected members of one chamber."""
+
+    chamber: ChamberName = Field(
+        ...,
+        description=(
+            "Chamber: 'senado' (every elected senator with name, candidacy and constituency) or 'congreso' "
+            "(the results website publishes no names of elected deputies: the tool says so and points to "
+            "the seats per candidacy)."
+        ),
+    )
+    data_source: DataSourceChoice = Field(
+        default="auto",
+        description="'auto' (default, active source), 'pro' (provisional) or 'def' (definitive).",
+    )
+
+
 # ---------------------------------------------------------------------------
 # Output models: shared pieces
 # ---------------------------------------------------------------------------
@@ -1364,5 +1381,100 @@ class ListPartiesOutput(BaseModel):
     query: Optional[str] = None
     total: int
     parties: list[PartyInfo]
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Elected members
+# ---------------------------------------------------------------------------
+
+
+class ElectedSenator(BaseModel):
+    """A senator marked elected in one Senate constituency (provisional while counting goes on)."""
+
+    name: str
+    code: Optional[str] = Field(default=None, description="Candidate code used by the API.")
+    party_code: Optional[str] = None
+    party_acronym: Optional[str] = None
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    ballot_order: Optional[int] = Field(default=None, description="Position of the candidate in its candidacy list.")
+    constituency: ScopeRef = Field(description="Senate constituency (province, Ceuta, Melilla or island).")
+
+
+class ElectedPartyTotal(PartyInfo):
+    """Senators of one candidacy among the listed ones."""
+
+    elected: int = Field(description="Senators of this candidacy listed in 'elected'.")
+
+
+class ConstituencyProgress(ScopeRef):
+    """Counting progress of one Senate constituency."""
+
+    count_started: bool = Field(description="True once the selected data source shows counted figures here.")
+    seats_at_stake: Optional[int] = Field(default=None, description="Senators elected in this constituency.")
+    elected_count: Optional[int] = Field(
+        default=None, description="Candidates marked elected; null until this constituency has started counting."
+    )
+    census_counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of the census already counted (porcCensoNocheEscrutado)."
+    )
+    polling_stations_counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of polling stations already counted (porcMesasEscrutadas)."
+    )
+    note: Optional[str] = Field(default=None, description="Remark of the official website about this constituency.")
+
+
+class UnavailableBreakdown(ScopeRef):
+    """A province made of island constituencies whose islands could not be read."""
+
+    reason: str = Field(description="Short failure class (e.g. 'Error 503').")
+
+
+class ElectedOutput(BaseModel):
+    """Elected members of one chamber, with the counting progress of every constituency."""
+
+    chamber: ChamberName
+    phase: int
+    phase_label: str
+    data_source: DataSource
+    names_published: bool = Field(
+        description="False for the Congreso: the results website publishes no names of elected deputies."
+    )
+    count_started: Optional[bool] = Field(
+        default=None,
+        description="True once at least one constituency has started counting; null for the Congreso (not read).",
+    )
+    count_published: bool = Field(
+        default=False,
+        description=(
+            "True when the selected data source publishes counted figures and the website shows them. It can "
+            "be true while 'phase' still announces an earlier phase."
+        ),
+    )
+    seats_at_stake: Optional[int] = Field(
+        default=None, description="Senators elected by the voters in all constituencies (national 'cargos')."
+    )
+    elected_total: Optional[int] = Field(default=None, description="Number of senators listed in 'elected'.")
+    elected: Optional[list[ElectedSenator]] = Field(
+        default=None,
+        description=(
+            "Candidates marked elected in the constituencies that have started counting, constituency by "
+            "constituency, most voted first. Null until counting starts, and for the Congreso."
+        ),
+    )
+    parties: list[ElectedPartyTotal] = Field(
+        default_factory=list, description="Listed senators per candidacy, most senators first."
+    )
+    constituencies: list[ConstituencyProgress] = Field(default_factory=list)
+    unavailable_breakdowns: list[UnavailableBreakdown] = Field(
+        default_factory=list,
+        description="Provinces whose island constituencies could not be read now: their senators are missing.",
+    )
+    phase_note: Optional[str] = Field(
+        default=None,
+        description="Set when the count is published although the configuration announces an earlier phase.",
+    )
     next_step: str
     source: SourceAttribution

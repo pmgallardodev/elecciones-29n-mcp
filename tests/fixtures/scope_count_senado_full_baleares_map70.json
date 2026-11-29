@@ -1,0 +1,641 @@
+{
+ "scope": {
+  "codigo": "07",
+  "nombre": "ILLES BALEARS",
+  "nivel": 30,
+  "numMesas": 1275,
+  "censoINE": 828523,
+  "isCircuns": 2,
+  "flagVotaCandidato": false,
+  "convocatoria": "11-26",
+  "id": {
+   "scopeId": "0000000000000000000002da",
+   "eleccion": 3
+  },
+  "showEscrutinio": true,
+  "escrutinio": {
+   "envio": 39,
+   "fecha": {
+    "pro": "2026-11-29T21:04:24.012+00:00",
+    "def": "2026-11-29T21:04:24.012+00:00"
+   },
+   "censoNocheEscrutado": {
+    "pro": 26964,
+    "def": 26964
+   },
+   "mesasEscrutadas": {
+    "pro": 52,
+    "def": 52
+   },
+   "votosTotales": {
+    "pro": 19166,
+    "def": 19166
+   },
+   "porcMesasEscrutadas": {
+    "pro": 4.07,
+    "def": 4.07
+   },
+   "porcCensoNocheEscrutado": {
+    "pro": 3.25,
+    "def": 3.25
+   },
+   "participacion": {
+    "pro": 71.07,
+    "def": 71.07
+   },
+   "cargos": 6,
+   "partidos": [],
+   "candidaturas": null
+  }
+ },
+ "mapa": [
+  {
+   "codigo": "073",
+   "nombre": "EIVISSA",
+   "nivel": 70,
+   "numMesas": 163,
+   "censoINE": 100554,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "000000000000000000001cca",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 39,
+    "fecha": {
+     "pro": "2026-11-29T21:04:24.012+00:00",
+     "def": "2026-11-29T21:04:24.012+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 3335,
+     "def": 3335
+    },
+    "mesasEscrutadas": {
+     "pro": 7,
+     "def": 7
+    },
+    "votosTotales": {
+     "pro": 2173,
+     "def": 2173
+    },
+    "porcMesasEscrutadas": {
+     "pro": 4.29,
+     "def": 4.29
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 3.31,
+     "def": 3.31
+    },
+    "participacion": {
+     "pro": 65.15,
+     "def": 65.15
+    },
+    "cargos": 1,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "89",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "María del Carmen",
+      "apellido1": "Ferrer",
+      "apellido2": "Torres",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 1164,
+       "def": 1164
+      },
+      "porcentaje": {
+       "pro": 55.48,
+       "def": 55.48
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "89"
+      },
+      "nombre": "Juanjo",
+      "apellido1": "Ferrer",
+      "apellido2": "Martínez",
+      "codigo": "00300891001",
+      "votos": {
+       "pro": 892,
+       "def": 892
+      },
+      "porcentaje": {
+       "pro": 42.51,
+       "def": 42.51
+      },
+      "cargo": false,
+      "orden": 1
+     }
+    ]
+   }
+  },
+  {
+   "codigo": "074",
+   "nombre": "FORMENTERA",
+   "nivel": 70,
+   "numMesas": 10,
+   "censoINE": 7372,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "000000000000000000001d2e",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 1,
+    "fecha": {
+     "pro": "2026-11-29T19:10:24.018+00:00",
+     "def": "2026-11-29T19:10:24.018+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 0,
+     "def": 0
+    },
+    "mesasEscrutadas": {
+     "pro": 0,
+     "def": 0
+    },
+    "votosTotales": {
+     "pro": 0,
+     "def": 0
+    },
+    "porcMesasEscrutadas": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "participacion": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "cargos": 1,
+    "partidos": [
+     {
+      "codigo": "90",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "92",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "91",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 3
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "90"
+      },
+      "nombre": "Neus",
+      "apellido1": "Massanet",
+      "apellido2": "Florit",
+      "codigo": "00300901001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "91"
+      },
+      "nombre": "Lorenzo",
+      "apellido1": "Córdoba",
+      "apellido2": "Marí",
+      "codigo": "00300911001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "92"
+      },
+      "nombre": "Vicente",
+      "apellido1": "Tur",
+      "apellido2": "Costa",
+      "codigo": "00300921001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     }
+    ]
+   }
+  },
+  {
+   "codigo": "071",
+   "nombre": "MALLORCA",
+   "nivel": 70,
+   "numMesas": 994,
+   "censoINE": 644826,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "000000000000000000001c02",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 39,
+    "fecha": {
+     "pro": "2026-11-29T21:04:24.012+00:00",
+     "def": "2026-11-29T21:04:24.012+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 22534,
+     "def": 22534
+    },
+    "mesasEscrutadas": {
+     "pro": 43,
+     "def": 43
+    },
+    "votosTotales": {
+     "pro": 16213,
+     "def": 16213
+    },
+    "porcMesasEscrutadas": {
+     "pro": 4.32,
+     "def": 4.32
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 3.49,
+     "def": 3.49
+    },
+    "participacion": {
+     "pro": 71.94,
+     "def": 71.94
+    },
+    "cargos": 3,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 2,
+       "def": 2
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "87",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "11",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 3
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Sebastià",
+      "apellido1": "Sagreras",
+      "apellido2": "Ballester",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 8494,
+       "def": 8494
+      },
+      "porcentaje": {
+       "pro": 53.65,
+       "def": 53.65
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "María Belén",
+      "apellido1": "Bordils",
+      "apellido2": "Girona",
+      "codigo": "00300071002",
+      "votos": {
+       "pro": 8202,
+       "def": 8202
+      },
+      "porcentaje": {
+       "pro": 51.81,
+       "def": 51.81
+      },
+      "cargo": true,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "87"
+      },
+      "nombre": "Catalina",
+      "apellido1": "Cladera",
+      "apellido2": "Crespí",
+      "codigo": "00300871001",
+      "votos": {
+       "pro": 6350,
+       "def": 6350
+      },
+      "porcentaje": {
+       "pro": 40.11,
+       "def": 40.11
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "87"
+      },
+      "nombre": "Francisco José",
+      "apellido1": "González",
+      "apellido2": "Paredes",
+      "codigo": "00300871002",
+      "votos": {
+       "pro": 5900,
+       "def": 5900
+      },
+      "porcentaje": {
+       "pro": 37.27,
+       "def": 37.27
+      },
+      "cargo": false,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "11"
+      },
+      "nombre": "Agustín",
+      "apellido1": "Gálvez",
+      "apellido2": "Martínez",
+      "codigo": "00300111001",
+      "votos": {
+       "pro": 414,
+       "def": 414
+      },
+      "porcentaje": {
+       "pro": 2.61,
+       "def": 2.61
+      },
+      "cargo": false,
+      "orden": 1
+     }
+    ]
+   }
+  },
+  {
+   "codigo": "072",
+   "nombre": "MENORCA",
+   "nivel": 70,
+   "numMesas": 108,
+   "censoINE": 75771,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "000000000000000000001c66",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 37,
+    "fecha": {
+     "pro": "2026-11-29T20:58:24.010+00:00",
+     "def": "2026-11-29T20:58:24.010+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 1095,
+     "def": 1095
+    },
+    "mesasEscrutadas": {
+     "pro": 2,
+     "def": 2
+    },
+    "votosTotales": {
+     "pro": 780,
+     "def": 780
+    },
+    "porcMesasEscrutadas": {
+     "pro": 1.85,
+     "def": 1.85
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 1.44,
+     "def": 1.44
+    },
+    "participacion": {
+     "pro": 71.23,
+     "def": 71.23
+    },
+    "cargos": 1,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "88",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Ramón",
+      "apellido1": "Sintes",
+      "apellido2": "Villalonga",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 386,
+       "def": 386
+      },
+      "porcentaje": {
+       "pro": 50.78,
+       "def": 50.78
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "88"
+      },
+      "nombre": "Joana María",
+      "apellido1": "Barceló",
+      "apellido2": "Martí",
+      "codigo": "00300881001",
+      "votos": {
+       "pro": 349,
+       "def": 349
+      },
+      "porcentaje": {
+       "pro": 45.92,
+       "def": 45.92
+      },
+      "cargo": false,
+      "orden": 1
+     }
+    ]
+   }
+  }
+ ]
+}

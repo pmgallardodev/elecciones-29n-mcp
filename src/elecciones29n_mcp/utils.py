@@ -17,18 +17,21 @@ from dataclasses import dataclass
 from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
 from urllib.parse import quote
 
-from .config import CHAMBERS, CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
+from .config import CHAMBERS, CURRENT_CALL, LEVEL_LABELS, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
 from .models import (
     ASCENDING_SORT_KEYS,
     CandidateResult,
     ChildPartyResult,
     ChildPartyRow,
     ChildSummary,
+    ConstituencyProgress,
     ConstitutionInfo,
     CountInfo,
     CountTotals,
     DataVersions,
     DownloadFile,
+    ElectedPartyTotal,
+    ElectedSenator,
     LastSeat,
     LevelInfo,
     PartyBrief,
@@ -1587,6 +1590,84 @@ def tally_winners(entries: Iterable[WinnerEntry]) -> list[WinnerTally]:
         row["seats"] += entry.winner_seats or 0
     rows = sorted(tally.values(), key=lambda r: (-r["territories_won"], -r["seats"], r["code"]))
     return [WinnerTally(**row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Elected senators
+# ---------------------------------------------------------------------------
+
+# Remark of the official website on the Senate constituencies of Eivissa and Formentera
+# (scopeRemarks 'ibizaFormentera2023' of their scopeIds).
+IBIZA_FORMENTERA_NOTE = (
+    "In 2023 Eivissa and Formentera formed one Senate constituency (Ibiza-Formentera); in 2026 each island "
+    "elects its own senator, so the 2023 figures of this island are not a like-for-like baseline."
+)
+SENATE_SCOPE_NOTES = {
+    "000000000000000000001cca": IBIZA_FORMENTERA_NOTE,  # Eivissa
+    "000000000000000000001d2e": IBIZA_FORMENTERA_NOTE,  # Formentera
+}
+
+
+def needs_island_breakdown(item: Any) -> bool:
+    """True for a Senate map entry above the constituencies: a province whose islands elect the senators."""
+    return isinstance(item, dict) and constituency_relation(item.get("isCircuns")) == "above"
+
+
+def map_entry_ref(item: dict) -> ScopeRef:
+    """Reference of a map entry, named with the fallback level labels (no nomenclator needed)."""
+    level = to_int(item.get("nivel")) or 0
+    return ScopeRef(
+        scope_id=str((item.get("id") or {}).get("scopeId") or ""),
+        code=item.get("codigo"),
+        name=str(item.get("nombre") or ""),
+        level=level,
+        level_label=LEVEL_LABELS.get(level, f"LEVEL {level}"),
+    )
+
+
+def build_elected_senators(
+    entries: Iterable[Any], source: str, parties: PartyCatalog
+) -> tuple[list[ElectedSenator], list[ConstituencyProgress]]:
+    """Senators marked elected and the counting progress of every Senate constituency map entry.
+
+    Candidates and their 'elected' flags are read as 'build_count' reads them: a constituency
+    that has not started counting in the selected source names nobody.
+    """
+    senators: list[ElectedSenator] = []
+    progress: list[ConstituencyProgress] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        ref = map_entry_ref(item)
+        count = build_count(item.get("escrutinio"), None, source, parties, SENATE_ELEC, item.get("flagVotaCandidato"))
+        started = count is not None and count.started
+        chosen = [c for c in count.candidates if c.elected is True] if count is not None else []
+        senators.extend(ElectedSenator(**c.model_dump(exclude={"elected"}), constituency=ref) for c in chosen)
+        progress.append(
+            ConstituencyProgress(
+                **ref.model_dump(),
+                count_started=started,
+                seats_at_stake=count.seats_at_stake if count is not None else None,
+                elected_count=len(chosen) if started else None,
+                census_counted_pct=count.census_counted_pct if count is not None else None,
+                polling_stations_counted_pct=count.counted_pct if count is not None else None,
+                note=SENATE_SCOPE_NOTES.get(ref.scope_id),
+            )
+        )
+    return senators, progress
+
+
+def tally_elected(senators: Iterable[ElectedSenator], parties: PartyCatalog) -> list[ElectedPartyTotal]:
+    """Listed senators per candidacy, most senators first, then by acronym."""
+    counts: dict[str, int] = {}
+    for senator in senators:
+        if senator.party_code is not None:
+            counts[senator.party_code] = counts.get(senator.party_code, 0) + 1
+    rows = [
+        ElectedPartyTotal(**_party_fields(parties, SENATE_ELEC, CURRENT_CALL, code), elected=count)
+        for code, count in counts.items()
+    ]
+    return sorted(rows, key=lambda r: (-r.elected, normalize_text(r.acronym or r.name or r.code), r.code))
 
 
 # ---------------------------------------------------------------------------

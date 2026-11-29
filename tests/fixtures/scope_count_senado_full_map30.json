@@ -1,0 +1,850 @@
+{
+ "scope": {
+  "codigo": "1",
+  "nombre": "ESPAÑA",
+  "nivel": 1,
+  "numMesas": 61033,
+  "censoINE": 35953542,
+  "isCircuns": 2,
+  "flagVotaCandidato": false,
+  "convocatoria": "11-26",
+  "id": {
+   "scopeId": "00000000000000000000000b",
+   "eleccion": 3
+  },
+  "showEscrutinio": true,
+  "escrutinio": {
+   "envio": 39,
+   "fecha": {
+    "pro": "2026-11-29T21:04:24.012+00:00",
+    "def": "2026-11-29T21:04:24.012+00:00"
+   },
+   "censoNocheEscrutado": {
+    "pro": 1680466,
+    "def": 1680466
+   },
+   "mesasEscrutadas": {
+    "pro": 5972,
+    "def": 5972
+   },
+   "votosTotales": {
+    "pro": 1310117,
+    "def": 1310117
+   },
+   "porcMesasEscrutadas": {
+    "pro": 9.78,
+    "def": 9.78
+   },
+   "porcCensoNocheEscrutado": {
+    "pro": 4.67,
+    "def": 4.67
+   },
+   "participacion": {
+    "pro": 77.96,
+    "def": 77.96
+   },
+   "cargos": 209,
+   "partidos": [],
+   "candidaturas": null
+  }
+ },
+ "mapa": [
+  {
+   "codigo": "15",
+   "nombre": "A CORUÑA",
+   "nivel": 30,
+   "numMesas": 1528,
+   "censoINE": 928060,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "0000000000000000000005fa",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 39,
+    "fecha": {
+     "pro": "2026-11-29T21:04:24.012+00:00",
+     "def": "2026-11-29T21:04:24.012+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 73637,
+     "def": 73637
+    },
+    "mesasEscrutadas": {
+     "pro": 212,
+     "def": 212
+    },
+    "votosTotales": {
+     "pro": 56273,
+     "def": 56273
+    },
+    "porcMesasEscrutadas": {
+     "pro": 13.87,
+     "def": 13.87
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 7.93,
+     "def": 7.93
+    },
+    "participacion": {
+     "pro": 76.41,
+     "def": 76.41
+    },
+    "cargos": 4,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 3,
+       "def": 3
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "98",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "56",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 3
+     },
+     {
+      "codigo": "6",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 4
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "José Manuel",
+      "apellido1": "Rey",
+      "apellido2": "Varela",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 26861,
+       "def": 26861
+      },
+      "porcentaje": {
+       "pro": 49.01,
+       "def": 49.01
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Marta",
+      "apellido1": "González",
+      "apellido2": "Vázquez",
+      "codigo": "00300071002",
+      "votos": {
+       "pro": 26394,
+       "def": 26394
+      },
+      "porcentaje": {
+       "pro": 48.16,
+       "def": 48.16
+      },
+      "cargo": true,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Adrián",
+      "apellido1": "Pardo",
+      "apellido2": "López",
+      "codigo": "00300071003",
+      "votos": {
+       "pro": 26072,
+       "def": 26072
+      },
+      "porcentaje": {
+       "pro": 47.57,
+       "def": 47.57
+      },
+      "cargo": true,
+      "orden": 3
+     },
+     {
+      "partido": {
+       "codigo": "98"
+      },
+      "nombre": "Gumersindo",
+      "apellido1": "Guinarte",
+      "apellido2": "Cabada",
+      "codigo": "00300981001",
+      "votos": {
+       "pro": 15417,
+       "def": 15417
+      },
+      "porcentaje": {
+       "pro": 28.13,
+       "def": 28.13
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "98"
+      },
+      "nombre": "Rocío",
+      "apellido1": "Núñez",
+      "apellido2": "Rúa",
+      "codigo": "00300981002",
+      "votos": {
+       "pro": 15185,
+       "def": 15185
+      },
+      "porcentaje": {
+       "pro": 27.7,
+       "def": 27.7
+      },
+      "cargo": false,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "98"
+      },
+      "nombre": "Alejandro Antonio",
+      "apellido1": "García",
+      "apellido2": "Sousa",
+      "codigo": "00300981003",
+      "votos": {
+       "pro": 14735,
+       "def": 14735
+      },
+      "porcentaje": {
+       "pro": 26.88,
+       "def": 26.88
+      },
+      "cargo": false,
+      "orden": 3
+     }
+    ]
+   }
+  },
+  {
+   "codigo": "51",
+   "nombre": "CEUTA",
+   "nivel": 30,
+   "numMesas": 96,
+   "censoINE": 62231,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "00000000000000000000140a",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 1,
+    "fecha": {
+     "pro": "2026-11-29T19:10:24.018+00:00",
+     "def": "2026-11-29T19:10:24.018+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 0,
+     "def": 0
+    },
+    "mesasEscrutadas": {
+     "pro": 0,
+     "def": 0
+    },
+    "votosTotales": {
+     "pro": 0,
+     "def": 0
+    },
+    "porcMesasEscrutadas": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "participacion": {
+     "pro": 0.0,
+     "def": 0.0
+    },
+    "cargos": 2,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "151",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "6",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 3
+     },
+     {
+      "codigo": "152",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 4
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Abdelhakim",
+      "apellido1": "Abdeselam",
+      "apellido2": "Al-lal",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Cristina",
+      "apellido1": "Díaz",
+      "apellido2": "Moreno",
+      "codigo": "00300071002",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "151"
+      },
+      "nombre": "Abdel lah",
+      "apellido1": "Abdel lah",
+      "apellido2": "Mustafa",
+      "codigo": "00301511001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "151"
+      },
+      "nombre": "Nesrin",
+      "apellido1": "Haddad",
+      "apellido2": "Ahmed",
+      "codigo": "00301511002",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "6"
+      },
+      "nombre": "Ana",
+      "apellido1": "García",
+      "apellido2": "León",
+      "codigo": "00300061002",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "6"
+      },
+      "nombre": "Francisco José",
+      "apellido1": "Ruiz",
+      "apellido2": "Enríquez",
+      "codigo": "00300061001",
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "cargo": false,
+      "orden": 1
+     }
+    ]
+   }
+  },
+  {
+   "codigo": "07",
+   "nombre": "ILLES BALEARS",
+   "nivel": 30,
+   "numMesas": 1275,
+   "censoINE": 828523,
+   "isCircuns": 2,
+   "flagVotaCandidato": false,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "0000000000000000000002da",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 39,
+    "fecha": {
+     "pro": "2026-11-29T21:04:24.012+00:00",
+     "def": "2026-11-29T21:04:24.012+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 26964,
+     "def": 26964
+    },
+    "mesasEscrutadas": {
+     "pro": 52,
+     "def": 52
+    },
+    "votosTotales": {
+     "pro": 19166,
+     "def": 19166
+    },
+    "porcMesasEscrutadas": {
+     "pro": 4.07,
+     "def": 4.07
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 3.25,
+     "def": 3.25
+    },
+    "participacion": {
+     "pro": 71.07,
+     "def": 71.07
+    },
+    "cargos": 6,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 4,
+       "def": 4
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "87",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "89",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "90",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     }
+    ],
+    "candidaturas": null
+   }
+  },
+  {
+   "codigo": "28",
+   "nombre": "MADRID",
+   "nivel": 30,
+   "numMesas": 7608,
+   "censoINE": 5036558,
+   "isCircuns": 1,
+   "flagVotaCandidato": true,
+   "convocatoria": "11-26",
+   "id": {
+    "scopeId": "000000000000000000000b0e",
+    "eleccion": 3
+   },
+   "escrutinio": {
+    "envio": 39,
+    "fecha": {
+     "pro": "2026-11-29T21:04:24.012+00:00",
+     "def": "2026-11-29T21:04:24.012+00:00"
+    },
+    "censoNocheEscrutado": {
+     "pro": 8753,
+     "def": 8753
+    },
+    "mesasEscrutadas": {
+     "pro": 28,
+     "def": 28
+    },
+    "votosTotales": {
+     "pro": 6272,
+     "def": 6272
+    },
+    "porcMesasEscrutadas": {
+     "pro": 0.36,
+     "def": 0.36
+    },
+    "porcCensoNocheEscrutado": {
+     "pro": 0.17,
+     "def": 0.17
+    },
+    "participacion": {
+     "pro": 71.65,
+     "def": 71.65
+    },
+    "cargos": 4,
+    "partidos": [
+     {
+      "codigo": "7",
+      "cargos": {
+       "pro": 3,
+       "def": 3
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 1
+     },
+     {
+      "codigo": "146",
+      "cargos": {
+       "pro": 1,
+       "def": 1
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 2
+     },
+     {
+      "codigo": "6",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 3
+     },
+     {
+      "codigo": "12",
+      "cargos": {
+       "pro": 0,
+       "def": 0
+      },
+      "votos": {
+       "pro": 0,
+       "def": 0
+      },
+      "porcentaje": {
+       "pro": 0.0,
+       "def": 0.0
+      },
+      "orden": 4
+     }
+    ],
+    "candidaturas": [
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Pedro",
+      "apellido1": "Rollán",
+      "apellido2": "Ojeda",
+      "codigo": "00300071001",
+      "votos": {
+       "pro": 2743,
+       "def": 2743
+      },
+      "porcentaje": {
+       "pro": 44.44,
+       "def": 44.44
+      },
+      "cargo": true,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "María Inmaculada",
+      "apellido1": "Sanz",
+      "apellido2": "Otero",
+      "codigo": "00300071002",
+      "votos": {
+       "pro": 2703,
+       "def": 2703
+      },
+      "porcentaje": {
+       "pro": 43.8,
+       "def": 43.8
+      },
+      "cargo": true,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "7"
+      },
+      "nombre": "Carlos",
+      "apellido1": "García",
+      "apellido2": "Adanero",
+      "codigo": "00300071003",
+      "votos": {
+       "pro": 2607,
+       "def": 2607
+      },
+      "porcentaje": {
+       "pro": 42.24,
+       "def": 42.24
+      },
+      "cargo": true,
+      "orden": 3
+     },
+     {
+      "partido": {
+       "codigo": "146"
+      },
+      "nombre": "María",
+      "apellido1": "Acín",
+      "apellido2": "Carrera",
+      "codigo": "00301461002",
+      "votos": {
+       "pro": 2053,
+       "def": 2053
+      },
+      "porcentaje": {
+       "pro": 33.26,
+       "def": 33.26
+      },
+      "cargo": true,
+      "orden": 2
+     },
+     {
+      "partido": {
+       "codigo": "146"
+      },
+      "nombre": "Antonio",
+      "apellido1": "Hernando",
+      "apellido2": "Vera",
+      "codigo": "00301461001",
+      "votos": {
+       "pro": 2050,
+       "def": 2050
+      },
+      "porcentaje": {
+       "pro": 33.21,
+       "def": 33.21
+      },
+      "cargo": false,
+      "orden": 1
+     },
+     {
+      "partido": {
+       "codigo": "146"
+      },
+      "nombre": "José Luis",
+      "apellido1": "García",
+      "apellido2": "Sánchez",
+      "codigo": "00301461003",
+      "votos": {
+       "pro": 2008,
+       "def": 2008
+      },
+      "porcentaje": {
+       "pro": 32.53,
+       "def": 32.53
+      },
+      "cargo": false,
+      "orden": 3
+     }
+    ]
+   }
+  }
+ ]
+}

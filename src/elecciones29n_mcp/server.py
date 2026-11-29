@@ -18,6 +18,7 @@ Available tools (stateless; chain them with the 'scope_id' values they return):
 6. elecciones29n_get_polling_stations: polling stations of one polling place.
 7. elecciones29n_get_tally_sheet: tally sheet metadata of one polling station; the PDF is
    served by the resource template elecciones29n://tally-sheet/{chamber}/{mesa_code}.
+8. elecciones29n_get_elected: every elected senator (Congreso deputies' names are not published).
 """
 
 from .config import HTTP_HOST, HTTP_PORT_RAW, MCP_TRANSPORT

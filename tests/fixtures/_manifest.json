@@ -49,6 +49,14 @@
       "home_congreso_count.json": {
         "path": "/backend-difu/scope/data/getHome/2",
         "note": "2026-11-29 night, Congreso home payload (España scope object with its provinces in 'mapa'); 3 provinces (ILLES BALEARS, A CORUÑA, MADRID), party rows cut to the best 5 by votes, 2023 party lists of the '...Ant' entries emptied, children parents removed"
+      },
+      "scope_count_senado_full_map30.json": {
+        "path": "/backend-difu/scope/data/getScopeData/00000000000000000000000b/2/3/1/1/30",
+        "note": "2026-11-29 22:05 night, España Senado with its provinces (full children route); A CORUÑA, CEUTA, ILLES BALEARS (isCircuns 2, no candidates) and MADRID only; candidates cut to 6 (elected first), party rows cut to 4 without candidate lists, previous-call data, parents and turnout removed; national party rows emptied"
+      },
+      "scope_count_senado_full_baleares_map70.json": {
+        "path": "/backend-difu/scope/data/getScopeData/0000000000000000000002da/2/3/1/1/70",
+        "note": "2026-11-29 22:07 night, Illes Balears Senado with its island constituencies (EIVISSA, FORMENTERA, MALLORCA, MENORCA); same trimming as the provinces map"
       }
     }
   }

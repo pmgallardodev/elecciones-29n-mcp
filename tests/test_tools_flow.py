@@ -23,6 +23,7 @@ from mcp.types import INVALID_PARAMS, CallToolResult
 from elecciones29n_mcp import tools
 from elecciones29n_mcp.config import WEB_URL
 from elecciones29n_mcp.models import (
+    GetElectedInput,
     GetPartyBreakdownInput,
     GetPollingStationsInput,
     GetScopeResultsInput,
@@ -363,7 +364,7 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
 
     listed, resources, templates, manual = run(scenario())
     by_name = {tool.name: tool for tool in listed.tools}
-    assert len(by_name) == 8
+    assert len(by_name) == 9
     assert set(by_name) == {
         "elecciones29n_get_status",
         "elecciones29n_search_scopes",
@@ -373,6 +374,7 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
         "elecciones29n_list_parties",
         "elecciones29n_get_polling_stations",
         "elecciones29n_get_tally_sheet",
+        "elecciones29n_get_elected",
     }
     for tool in by_name.values():
         assert tool.output_schema is not None
@@ -1222,3 +1224,153 @@ def test_party_breakdown_is_congreso_only(api):
         run(tools.elecciones29n_get_party_breakdown(GetPartyBreakdownInput(party="PP", chamber="senado")))
     assert "children_party" in str(info.value)
     assert api.scope_calls() == []
+
+
+# ---------------------------------------------------------------------------
+# Elected members (Senate full maps)
+# ---------------------------------------------------------------------------
+
+BALEARES = "0000000000000000000002da"
+SENATE_MAP_SPAIN_30 = f"{SCOPE_DATA}/getScopeData/{SPAIN}/2/3/1/1/30"
+SENATE_MAP_BALEARES_70 = f"{SCOPE_DATA}/getScopeData/{BALEARES}/2/3/1/1/70"
+NOMENCLATOR_PATH = "/backend-difu/nomenclator/getNomenclator"
+# Senate 11-26 candidacies of the live catalog used by the Senate full-map samples.
+EXTRA_SENATE_PARTIES = {
+    "7": ("PP", "7"),
+    "87": ("PSIB-PSOE-MÉS PER MALLORCA-SUMAR-EUIB", "87"),
+    "98": ("SDP (PSOE-MS)", "84"),
+    "146": ("SDP (PSOE-MM-IU-MS)", "84"),
+}
+
+
+def _serve_senate_maps(api, phase=2):
+    api.phase = phase
+    api.overrides["/backend-difu/nomenclator/getPartidosColorAgrup"] = catalog_payload(EXTRA_SENATE_PARTIES, elec=3)
+    api.overrides[SENATE_MAP_SPAIN_30] = read_fixture("scope_count_senado_full_map30")
+    api.overrides[SENATE_MAP_BALEARES_70] = read_fixture("scope_count_senado_full_baleares_map70")
+
+
+def _zero_counts(payload):
+    for entry in payload["mapa"]:
+        for key in ("mesasEscrutadas", "porcMesasEscrutadas", "porcCensoNocheEscrutado", "censoNocheEscrutado", "votosTotales"):
+            entry["escrutinio"][key] = {"pro": 0, "def": 0}
+    return payload
+
+
+def test_elected_senators_of_every_constituency_with_the_island_ones(api):
+    _serve_senate_maps(api)
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    # One national provinces map plus the islands of each province made of island constituencies.
+    assert api.scope_calls() == [SENATE_MAP_SPAIN_30, SENATE_MAP_BALEARES_70]
+    assert NOMENCLATOR_PATH not in api.calls
+    assert [c.name for c in result.constituencies] == [
+        "A CORUÑA", "CEUTA", "EIVISSA", "FORMENTERA", "MALLORCA", "MENORCA", "MADRID"]
+    assert (result.names_published, result.count_started, result.count_published) == (True, True, True)
+    assert result.seats_at_stake == 209
+    assert result.elected_total == len(result.elected) == 13
+    first = result.elected[0]
+    assert (first.name, first.party_code, first.party_acronym, first.votes, first.votes_pct) == (
+        "José Manuel Rey Varela", "7", "PP", 26861, 49.01)
+    assert (first.constituency.scope_id, first.constituency.name, first.constituency.level) == (
+        "0000000000000000000005fa", "A CORUÑA", 30)
+    mallorca = [s for s in result.elected if s.constituency.name == "MALLORCA"]
+    assert [(s.name, s.party_acronym) for s in mallorca] == [
+        ("Sebastià Sagreras Ballester", "PP"),
+        ("María Belén Bordils Girona", "PP"),
+        ("Catalina Cladera Crespí", "PSIB-PSOE-MÉS PER MALLORCA-SUMAR-EUIB"),
+    ]
+    assert mallorca[0].constituency.level == 70 and mallorca[0].constituency.level_label == "ISLA"
+    assert [(p.acronym, p.elected) for p in result.parties] == [
+        ("PP", 10), ("PSIB-PSOE-MÉS PER MALLORCA-SUMAR-EUIB", 1), ("SDP (PSOE-MM-IU-MS)", 1), ("SDP (PSOE-MS)", 1)]
+    by_name = {c.name: c for c in result.constituencies}
+    assert (by_name["A CORUÑA"].count_started, by_name["A CORUÑA"].elected_count) == (True, 4)
+    assert by_name["A CORUÑA"].census_counted_pct == 7.93
+    assert by_name["A CORUÑA"].polling_stations_counted_pct == 13.87
+    # Not counted yet: no senator is named there, whatever the payload flags say.
+    assert (by_name["CEUTA"].count_started, by_name["CEUTA"].elected_count, by_name["CEUTA"].seats_at_stake) == (
+        False, None, 2)
+    assert all(s.constituency.name not in ("CEUTA", "FORMENTERA") for s in result.elected)
+    # The website flags the 2023 baseline of Eivissa and Formentera (one constituency in 2023).
+    assert "2023" in by_name["EIVISSA"].note and "Formentera" in by_name["FORMENTERA"].note
+    assert by_name["MALLORCA"].note is None
+    assert result.unavailable_breakdowns == []
+    assert "provisional" in result.next_step and "census_counted_pct" in result.next_step
+    assert result.source.official_url == f"{WEB_URL}/escrutinio/senado"
+    assert result.source.api_endpoints == [
+        f"{tools.BASE_URL}{SENATE_MAP_SPAIN_30}", f"{tools.BASE_URL}{SENATE_MAP_BALEARES_70}"]
+    assert result.source.chamber == "senado" and result.data_source == "pro"
+
+
+def test_elected_senators_are_null_before_counting_starts(api):
+    _serve_senate_maps(api)
+    api.overrides[SENATE_MAP_SPAIN_30] = _zero_counts(read_fixture("scope_count_senado_full_map30"))
+    api.overrides[SENATE_MAP_BALEARES_70] = _zero_counts(read_fixture("scope_count_senado_full_baleares_map70"))
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert result.elected is None and result.elected_total is None
+    assert result.count_started is False and result.count_published is False
+    assert result.parties == []
+    assert all(c.elected_count is None and c.count_started is False for c in result.constituencies)
+    assert "not started" in result.next_step
+
+
+def test_elected_before_polls_close_reads_no_scope_data(api):
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert api.scope_calls() == []
+    assert result.elected is None and result.count_started is False
+    assert "21:00" in result.next_step
+    assert result.source.api_endpoints == [f"{tools.BASE_URL}{CONFIG_PATH}"]
+
+
+def test_elected_senators_follow_the_count_when_the_config_phase_lags(api, monkeypatch):
+    _serve_senate_maps(api, phase=1)
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert result.phase == 1 and result.phase_note is not None
+    assert result.elected_total == 13 and result.count_published is True
+
+
+def test_elected_deputies_are_not_published(api):
+    api.phase = 2
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="congreso")))
+    assert api.scope_calls() == []
+    assert result.names_published is False and result.count_started is None
+    assert result.elected is None and result.elected_total is None and result.parties == []
+    assert "elecciones29n_get_scope_results" in result.next_step and "invent" in result.next_step
+    assert result.source.chamber == "congreso"
+
+
+def test_elected_island_breakdown_failure_is_reported_not_hidden(api):
+    _serve_senate_maps(api)
+    api.failures[SENATE_MAP_BALEARES_70] = html_error(503)
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert [c.name for c in result.constituencies] == ["A CORUÑA", "CEUTA", "MADRID"]
+    assert [(u.scope_id, u.name, u.reason) for u in result.unavailable_breakdowns] == [
+        (BALEARES, "ILLES BALEARS", "Error 503")]
+    assert result.elected_total == 8
+    assert "ILLES BALEARS" in result.next_step and "later" in result.next_step
+    assert result.source.api_endpoints == [f"{tools.BASE_URL}{SENATE_MAP_SPAIN_30}"]
+
+
+def test_elected_count_hidden_by_the_website_is_not_published(api):
+    _serve_senate_maps(api)
+    hidden = read_fixture("scope_count_senado_full_map30")
+    hidden["scope"]["showEscrutinio"] = False
+    api.overrides[SENATE_MAP_SPAIN_30] = hidden
+    result = run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert result.count_started is True and result.count_published is False
+    assert "showEscrutinio" in result.next_step
+
+
+def test_elected_with_an_invalid_map_is_an_error_not_an_empty_list(api):
+    api.phase = 2
+    api.overrides[SENATE_MAP_SPAIN_30] = {"scope": {}, "mapa": None}
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_elected(GetElectedInput(chamber="senado")))
+    assert "unexpected structure" in str(info.value)
+
+
+def test_elected_input_requires_a_chamber_and_forbids_extra_fields():
+    with pytest.raises(ValueError):
+        GetElectedInput()
+    with pytest.raises(ValueError):
+        GetElectedInput(chamber="senado", scope_id=SPAIN)

@@ -10,11 +10,13 @@ Defines the MCP server instance, the instructions resource and the tools:
 5. elecciones29n_list_parties
 6. elecciones29n_get_polling_stations
 7. elecciones29n_get_tally_sheet (plus the PDF resource template elecciones29n://tally-sheet/...)
+8. elecciones29n_get_elected
 
 The server is stateless (MCP 2026-07-28): tools are chained through the
 explicit 'scope_id' values that the search returns.
 """
 
+import asyncio
 import base64
 import binascii
 import hashlib
@@ -49,6 +51,8 @@ from .config import (
 )
 from .models import (
     CIRCUNSCRIPCIONES,
+    ElectedOutput,
+    GetElectedInput,
     GetPartyBreakdownInput,
     GetPollingStationsInput,
     GetScopeResultsInput,
@@ -68,6 +72,7 @@ from .models import (
     SourceAttribution,
     StatusOutput,
     TallySheetOutput,
+    UnavailableBreakdown,
     WinnersMapOutput,
 )
 from .utils import (
@@ -83,17 +88,22 @@ from .utils import (
     build_party_territory,
     build_polling_stations,
     build_status_fields,
+    build_elected_senators,
     build_turnout,
     build_winners,
     constituency_relation,
     is_populated_apertura,
     default_sort_order,
+    map_entry_ref,
+    needs_island_breakdown,
     official_scope_url,
     parse_polling_station_code,
     phase_label,
+    pick,
     sort_breakdown,
     sort_children,
     sort_winners,
+    tally_elected,
     tally_winners,
     to_int,
 )
@@ -1927,3 +1937,220 @@ async def read_tally_sheet(chamber: str, mesa_code: str) -> bytes:
     except ToolError as e:
         raise ResourceError(str(e)) from e
     return sheet.content
+
+
+# ---------------------------------------------------------------------------
+# Tool 8: elected members (Senate full maps: getScopeData with map)
+# ---------------------------------------------------------------------------
+
+PROVINCE_LEVEL = 30
+ISLAND_LEVEL = 70
+# Upper bound of island maps read per call: the website has 3 provinces made of island
+# constituencies (Illes Balears, Las Palmas, Santa Cruz de Tenerife).
+MAX_ISLAND_BREAKDOWNS = 4
+
+
+async def _island_map(path: str, ttl: float) -> tuple[Optional[list], Optional[str]]:
+    """(island constituency entries, None) or (None, short reason) when they cannot be read."""
+    try:
+        payload = await _fetch(path, ttl)
+    except ToolError as e:
+        return None, _failure_class(e)
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    if not isinstance(mapa, list) or not mapa:
+        return None, "no island constituencies in the answer"
+    return mapa, None
+
+
+def _congreso_names_unpublished(common: dict, phase: int, source: str) -> ElectedOutput:
+    return ElectedOutput(
+        **common,
+        names_published=False,
+        next_step=(
+            "The official results website does not publish the names of the elected deputies of the Congreso "
+            "(its candidacy lists carry no candidates), so this tool lists none: never invent or guess names. "
+            "For the seats won by each candidacy call 'elecciones29n_get_scope_results' with chamber "
+            f"'congreso' on España (scope_id '{NATIONAL_SCOPE_ID}') or on a province; "
+            "'elecciones29n_get_winners_map' gives the winner of every province."
+        ),
+        source=_source(
+            official_scope_url(WEB_URL, phase, CHAMBERS["congreso"].slug, None),
+            [CONFIG_PATH],
+            phase=phase,
+            chamber="congreso",
+            data_source=source,
+        ),
+    )
+
+
+@mcp.tool(
+    name="elecciones29n_get_elected",
+    title="List the elected 29N senators",
+    annotations=_annotations("List the elected 29N senators"),
+)
+async def elecciones29n_get_elected(params: GetElectedInput) -> ElectedOutput:
+    """
+    Use this tool to list EVERY elected senator of the 29N Senate election in one call: name,
+    candidacy, votes and constituency, with the senators per candidacy and the counting progress
+    of every Senate constituency (provinces, Ceuta, Melilla and islands). For the Congreso it says
+    that the names of elected deputies are not published.
+
+    WHEN TO USE IT:
+    During or after the vote count (phase 2), for questions like "who are the elected senators",
+    "how many senators does X get" or "who was elected senator for Mallorca". No scope_id is needed.
+
+    INPUT PARAMETERS (What it receives):
+    - params.chamber ('senado' | 'congreso', required).
+    - params.data_source ('auto' default | 'pro' | 'def').
+
+    WHAT IT RETURNS:
+    - elected: per senator: name, code, party_code, party_acronym, votes, votes_pct, ballot_order
+      and constituency (scope_id, code, name, level). Null until counting starts, and for the Congreso.
+    - elected_total and seats_at_stake (senators elected by the voters in all constituencies).
+    - parties: listed senators per candidacy (code, acronym, name, color, group), most first.
+    - constituencies: every Senate constituency with count_started, seats_at_stake, elected_count
+      (null until it counts), census_counted_pct, polling_stations_counted_pct and an optional note.
+    - unavailable_breakdowns: provinces whose island constituencies could not be read now.
+    - names_published (false for the Congreso), count_started, count_published, next_step and source.
+
+    OPERATING NOTES:
+    - While counting goes on the 'elected' flags follow the current count and can change: present
+      them as provisional, with each constituency's 'census_counted_pct'.
+    - A constituency that has not started counting in the selected source names nobody.
+    - Senators designated by the regional parliaments are not part of these results.
+    - Eivissa and Formentera elect one senator each in 2026 but formed one constituency in 2023:
+      their 'note' says the 2023 baseline differs.
+    - Congreso: the website publishes no names of elected deputies; never invent them. Use
+      'elecciones29n_get_scope_results' for the seats per candidacy.
+    - From 20:00 on election day the count is also read in phases 0/1, and returned when the
+      selected source already shows counted constituencies ('phase_note' set, 'phase' unchanged)."""
+    _begin_reads()
+    config = await _load_config()
+    status = build_status_fields(config)
+    phase = status["phase"]
+    source = _resolve_source(params.data_source, status)
+    common = {"chamber": params.chamber, "phase": phase, "phase_label": status["phase_label"], "data_source": source}
+    if params.chamber == "congreso":
+        return _congreso_names_unpublished(common, phase, source)
+
+    chamber = CHAMBERS["senado"]
+    ttl = _scope_ttl(config)
+    map_path = full_children_path(NATIONAL_SCOPE_ID, chamber, PROVINCE_LEVEL)
+    payload = None
+    if phase == 2:
+        payload = await _fetch(map_path, ttl)
+    elif _night_probe_due(phase):
+        # The configuration can lag behind the count: probe the night map (best effort).
+        payload = await _probe(map_path, ttl)
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    if phase == 2 and not isinstance(mapa, list):
+        raise _unexpected_shape("the Senate constituencies")
+    provinces = [item for item in mapa or [] if isinstance(item, dict)]
+    parties = await _load_parties(config) if provinces or phase == 2 else None
+    lagging = False
+    if phase != 2:
+        lagging = parties is not None and any(
+            c.count_started for c in build_elected_senators(provinces, source, parties)[1]
+        )
+        if not lagging:
+            return ElectedOutput(
+                **common,
+                names_published=True,
+                count_started=False,
+                next_step=(
+                    f"The vote count has not started (current phase: {status['phase_label']}). {COUNT_TIMING} "
+                    "Senators are only known once votes are counted: do not name any. Call this tool or "
+                    "'elecciones29n_get_status' again later."
+                ),
+                source=_source(
+                    official_scope_url(WEB_URL, phase, chamber.slug, None),
+                    [map_path] if payload is not None else [CONFIG_PATH],
+                    phase=phase,
+                    chamber=params.chamber,
+                    data_source=source,
+                ),
+            )
+
+    # Provinces made of island constituencies carry no candidates: read their islands map.
+    above = [item for item in provinces if needs_island_breakdown(item)]
+    refs = [map_entry_ref(item) for item in above[:MAX_ISLAND_BREAKDOWNS]]
+    to_read = [(ref, full_children_path(ref.scope_id, chamber, ISLAND_LEVEL)) for ref in refs]
+    # At most MAX_ISLAND_BREAKDOWNS concurrent reads, through the shared client (cache, single flight).
+    results = await asyncio.gather(*(_island_map(path, ttl) for _, path in to_read))
+    islands: dict[str, list] = {}
+    unavailable: list[UnavailableBreakdown] = []
+    paths = [map_path]
+    for (ref, path), (entries, reason) in zip(to_read, results):
+        if entries is None:
+            unavailable.append(UnavailableBreakdown(**ref.model_dump(), reason=reason or "unknown"))
+        else:
+            islands[ref.scope_id] = entries
+            paths.append(path)
+    for item in above[MAX_ISLAND_BREAKDOWNS:]:
+        unavailable.append(UnavailableBreakdown(
+            **map_entry_ref(item).model_dump(),
+            reason=f"not read: more than {MAX_ISLAND_BREAKDOWNS} provinces made of island constituencies",
+        ))
+    constituency_entries = []
+    for item in provinces:
+        if needs_island_breakdown(item):
+            constituency_entries.extend(islands.get(map_entry_ref(item).scope_id, []))
+        else:
+            constituency_entries.append(item)
+
+    senators, constituencies = build_elected_senators(constituency_entries, source, parties)
+    started = any(c.count_started for c in constituencies)
+    scope = payload.get("scope") if isinstance(payload.get("scope"), dict) else {}
+    shows_count = scope.get("showEscrutinio") if isinstance(scope.get("showEscrutinio"), bool) else None
+    national = scope.get("escrutinio") if isinstance(scope.get("escrutinio"), dict) else {}
+    seats = to_int(pick(national.get("cargos"), source))
+
+    steps = [_phase_lag_note(status)] if lagging else []
+    if not started:
+        steps.append(
+            "Counting has not started in any Senate constituency yet: 'elected' is null. Do not name senators. "
+            "Call this tool again in a few minutes."
+        )
+    else:
+        named = f"{len(senators)} of the {seats}" if seats else f"{len(senators)}"
+        steps.append(
+            f"{named} senators elected by the voters are marked elected so far ({DATA_SOURCE_LABELS[source]} "
+            "results). While counting goes on the 'elected' flags follow the current count and can change: "
+            "present them as provisional, with each constituency's 'census_counted_pct'. Constituencies with "
+            "'elected_count' null have not started counting. 'parties' sums the listed senators per candidacy."
+        )
+    if started and shows_count is False:
+        steps.append(
+            "The official website does not display this count (showEscrutinio=false): do not present these "
+            "senators as published results. Call this tool again later."
+        )
+    if unavailable:
+        failures = ", ".join(f"{u.name} ({u.reason})" for u in unavailable)
+        steps.append(
+            f"The island constituencies of {failures} could not be read now: their senators are missing from "
+            "'elected'. Call this tool again later."
+        )
+    if any(c.note for c in constituencies):
+        steps.append("Eivissa and Formentera carry a 'note': their 2023 baseline differs (one constituency in 2023).")
+
+    return ElectedOutput(
+        **common,
+        names_published=True,
+        count_started=started,
+        count_published=started and shows_count is not False,
+        seats_at_stake=seats,
+        elected_total=len(senators) if started else None,
+        elected=senators if started else None,
+        parties=tally_elected(senators, parties) if started else [],
+        constituencies=constituencies,
+        unavailable_breakdowns=unavailable,
+        phase_note=_phase_lag_note(status) if lagging else None,
+        next_step=" ".join(steps),
+        source=_source(
+            official_scope_url(WEB_URL, 2, chamber.slug, None),
+            paths,
+            phase=phase,
+            chamber=params.chamber,
+            data_source=source,
+        ),
+    )
