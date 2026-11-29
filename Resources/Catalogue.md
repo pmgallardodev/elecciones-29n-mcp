@@ -142,7 +142,7 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | --- | --- |
 | **Scope** (*ámbito*) | A territory of the results: España, a community, a province, an island, a municipality, a district or a polling place. |
 | **`scope_id`** | API identifier of a scope (24 hexadecimal characters). |
-| **`code`** | Short official territory code of the territory (`28` province of Madrid, `28079` city of Madrid). |
+| **`code`** | Short official territory code (`28` province of Madrid, `28079` city of Madrid). |
 | **Constituency** (*circunscripción*) | The territory that elects its own seats: provinces (and Ceuta and Melilla) for the Congreso; provinces, islands, Ceuta and Melilla for the Senado. See `is_constituency` and `constituency_relation`. |
 | **Polling station** (*mesa*) | The table where votes are cast and counted. |
 | **Polling place** (*local electoral*) | The building that hosts one or more polling stations (level 110). |

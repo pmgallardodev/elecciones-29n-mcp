@@ -506,8 +506,8 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
     if not scopes:
         step = (
             "No territory matched. Retry with other spellings, the official or co-official name "
-            "(e.g. 'Illes Balears', 'Valencia/València', 'A Coruña') or the official territory code, and without the "
-            "level filter. If nothing matches, tell the user the territory was not found."
+            "(e.g. 'Illes Balears', 'Valencia/València', 'A Coruña') or the official territory code, and "
+            "without the level filter. If nothing matches, tell the user the territory was not found."
         )
     else:
         step = (
@@ -1106,7 +1106,8 @@ def _decode_pdf(encoded: Any, mesa_code: str) -> bytes:
         ) from e
     if len(pdf) > MAX_TALLY_SHEET_BYTES:
         raise ToolError(
-            f"The tally sheet of polling station {mesa_code} is too large ({len(pdf)} bytes) to be served by this server."
+            f"The tally sheet of polling station {mesa_code} is too large ({len(pdf)} bytes) to be served "
+            "by this server."
         )
     if not pdf.startswith(b"%PDF-"):
         raise ToolError(

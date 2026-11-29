@@ -702,7 +702,10 @@ def _ranked_rows(partidos: Any, source: str) -> list[dict]:
     """Current candidacy rows with votes or seats in 'source', best first (seats, then votes)."""
     rows = [p for p in partidos or [] if isinstance(p, dict) and is_current_party_code(p.get("codigo"))]
     rows = [p for p in rows if _positive(_num(p.get("votos"), source), _num(p.get("cargos"), source))]
-    return sorted(rows, key=lambda p: _sort_key(_num(p.get("votos"), source), _num(p.get("cargos"), source), p.get("orden")))
+    return sorted(
+        rows,
+        key=lambda p: _sort_key(_num(p.get("votos"), source), _num(p.get("cargos"), source), p.get("orden")),
+    )
 
 
 def _leader(partidos: Any, source: str, parties: PartyCatalog, elec: int) -> Optional[PartyBrief]:
