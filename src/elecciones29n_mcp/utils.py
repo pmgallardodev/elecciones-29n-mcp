@@ -46,6 +46,18 @@ _RELATIONS = {2: "above", 1: "constituency", 10: "constituency", 0: "below", -1:
 
 DATA_SOURCE_LABELS = {"pro": "provisional", "def": "definitive"}
 
+# The previous-election baseline is always read from the definitive count, as the
+# official website does; current figures and deltas use the selected source.
+BASELINE_SOURCE = "def"
+
+# Party code used by the API for placeholder rows (candidacies of the previous call
+# without a counterpart in this one).
+PLACEHOLDER_PARTY_CODE = "00"
+
+
+class InvalidConfigError(ValueError):
+    """The web configuration lacks a valid phase ('numeroDeFase') or data source ('source')."""
+
 
 # ---------------------------------------------------------------------------
 # Generic helpers
@@ -109,6 +121,14 @@ def _pct(value: Any, source: str) -> Optional[float]:
 
 def _positive(*values: Optional[float]) -> bool:
     return any((v or 0) > 0 for v in values)
+
+
+def is_current_party_code(code: Any) -> bool:
+    """False for missing codes and the '00' placeholder rows of the API."""
+    if code is None or isinstance(code, bool):
+        return False
+    text = str(code).strip()
+    return bool(text) and text != PLACEHOLDER_PARTY_CODE
 
 
 def _previous_entry(entries: Any) -> Optional[dict]:
@@ -240,8 +260,13 @@ class NomenclatorIndex:
         return found
 
     def child_levels(self, node: dict) -> list[int]:
-        """Levels whose children can be requested for this scope (its 'ma' list)."""
-        return [lvl for lvl in node.get("ma") or [] if isinstance(lvl, int)]
+        """Levels whose children can be requested for this scope.
+
+        As the official website does, the map levels announced by the node ('ma')
+        are kept only when the children hierarchy of the node ('h') holds that level.
+        """
+        present = {to_int(h.get("l")) for h in node.get("h") or [] if isinstance(h, dict)}
+        return [lvl for lvl in node.get("ma") or [] if isinstance(lvl, int) and lvl in present]
 
     def is_constituency(self, node: dict) -> bool:
         return is_constituency_value(node.get("ic"))
@@ -380,10 +405,23 @@ def _party_fields(parties: PartyCatalog, elec: int, call: str, code: Any) -> dic
 
 
 def build_status_fields(config: dict) -> dict:
-    """Fields of StatusOutput derived from the '/backend-difu/web/getConfig' payload."""
+    """Fields of StatusOutput derived from the '/backend-difu/web/getConfig' payload.
+
+    Raises:
+        InvalidConfigError: If the phase or the data source is missing or unknown
+            (they decide which data is read, so they are never guessed).
+    """
+    if not isinstance(config, dict):
+        raise InvalidConfigError("the configuration is not a JSON object")
     phase = to_int(config.get("numeroDeFase"))
-    phase = phase if phase in PHASE_LABELS else 0
-    source = config.get("source") if config.get("source") in DATA_SOURCE_LABELS else "pro"
+    source = config.get("source")
+    problems = []
+    if phase not in PHASE_LABELS:
+        problems.append(f"numeroDeFase={config.get('numeroDeFase')!r} (expected 0, 1 or 2)")
+    if source not in DATA_SOURCE_LABELS:
+        problems.append(f"source={source!r} (expected 'pro' or 'def')")
+    if problems:
+        raise InvalidConfigError("; ".join(problems))
     polling = config.get("polling") or {}
     interval_ms = to_float(polling.get("interval_MS"))
     alert_text = None
@@ -443,8 +481,8 @@ def _turnout_update(item: dict, source: str) -> TurnoutUpdate:
         previous = PreviousTurnout(
             call=ant.get("convocatoria"),
             time=ant.get("hora"),
-            votes=_num(ant.get("votos"), source),
-            turnout_pct=_pct(ant.get("participacion"), source),
+            votes=_num(ant.get("votos"), BASELINE_SOURCE),
+            turnout_pct=_pct(ant.get("participacion"), BASELINE_SOURCE),
             # Before an update is published its deltas are just minus the previous figures.
             delta_votes=_num(deltas.get("votos"), source) if published else None,
             delta_turnout_pct=_pct(deltas.get("participacion"), source) if published else None,
@@ -512,9 +550,9 @@ def _party_comparison(
         call=call,
         code=str(counterpart["codigo"]) if counterpart.get("codigo") is not None else None,
         acronym=info.acronym if info else None,
-        votes=_num(counterpart.get("votos"), source),
-        votes_pct=_pct(counterpart.get("porcentaje"), source),
-        seats=_num(counterpart.get("cargos"), source),
+        votes=_num(counterpart.get("votos"), BASELINE_SOURCE),
+        votes_pct=_pct(counterpart.get("porcentaje"), BASELINE_SOURCE),
+        seats=_num(counterpart.get("cargos"), BASELINE_SOURCE),
         # Before counting starts the deltas are just minus the previous figures.
         delta_votes=_num(delta.get("votos"), source) if started else None,
         delta_votes_pct=_pct(delta.get("votosPorc"), source) if started else None,
@@ -556,8 +594,15 @@ def build_count(
     started = _positive(counted, counted_pct, totals["total_votes"])
 
     party_rows = []
+    withdrawn = []
     for item in escrutinio.get("partidos") or []:
         if not isinstance(item, dict):
+            continue
+        if not is_current_party_code(item.get("codigo")):
+            # Placeholder rows carry the previous-call candidacies that do not run again.
+            comparison = _party_comparison(item.get("partidosEnfrentamiento"), source, parties, elec, started)
+            if comparison is not None and is_current_party_code(comparison.code):
+                withdrawn.append(comparison)
             continue
         votes = _num(item.get("votos"), source)
         seats = _num(item.get("cargos"), source)
@@ -595,7 +640,9 @@ def build_count(
     previous_entry = _previous_entry(previous) or nested
     previous_count = None
     if previous_entry is not None:
-        previous_count = PreviousCount(call=previous_entry.get("convocatoria"), **_totals(previous_entry, source))
+        previous_count = PreviousCount(
+            call=previous_entry.get("convocatoria"), **_totals(previous_entry, BASELINE_SOURCE)
+        )
     change = None
     if started and nested is not None and isinstance(nested.get("delta"), dict):
         change = CountTotals(**_totals(nested["delta"], source))
@@ -613,6 +660,7 @@ def build_count(
         candidates=[row for _, row in candidate_rows],
         previous=previous_count,
         change_vs_previous=change,
+        withdrawn_previous=withdrawn,
     )
 
 
@@ -630,14 +678,28 @@ def _brief(item: dict, source: str, parties: PartyCatalog, elec: int) -> PartyBr
     )
 
 
+def _ranked_rows(partidos: Any, source: str) -> list[dict]:
+    """Current candidacy rows with votes or seats in 'source', best first (seats, then votes)."""
+    rows = [p for p in partidos or [] if isinstance(p, dict) and is_current_party_code(p.get("codigo"))]
+    rows = [p for p in rows if _positive(_num(p.get("votos"), source), _num(p.get("cargos"), source))]
+    return sorted(rows, key=lambda p: _sort_key(_num(p.get("votos"), source), _num(p.get("cargos"), source), p.get("orden")))
+
+
 def _leader(partidos: Any, source: str, parties: PartyCatalog, elec: int) -> Optional[PartyBrief]:
     """Candidacy with most seats (then votes), or None while nothing is counted."""
-    rows = [p for p in partidos or [] if isinstance(p, dict)]
-    rows = [p for p in rows if _positive(_num(p.get("votos"), source), _num(p.get("cargos"), source))]
-    if not rows:
-        return None
-    best = min(rows, key=lambda p: _sort_key(_num(p.get("votos"), source), _num(p.get("cargos"), source), p.get("orden")))
-    return _brief(best, source, parties, elec)
+    rows = _ranked_rows(partidos, source)
+    return _brief(rows[0], source, parties, elec) if rows else None
+
+
+def _count_progress(escrutinio: dict, source: str) -> tuple[Optional[float], Optional[float], bool]:
+    """(census counted %, polling stations counted %, started) of a map entry for 'source'.
+
+    Like the official website, a territory counts as started once the selected
+    source has counted part of its census.
+    """
+    census_pct = _pct(escrutinio.get("porcCensoNocheEscrutado"), source)
+    stations_pct = _pct(escrutinio.get("porcMesasEscrutadas"), source)
+    return census_pct, stations_pct, _positive(census_pct, stations_pct)
 
 
 def _child_identity(item: dict, index: NomenclatorIndex) -> dict:
@@ -663,9 +725,7 @@ def build_children(
         turnout = build_turnout(item.get("avances"), source)
         latest = turnout.latest_published if turnout else None
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
-        counted_pct = _pct(escrutinio.get("porcMesasEscrutadas"), source)
-        if counted_pct is None:
-            counted_pct = _pct(escrutinio.get("porcCensoNocheEscrutado"), source)
+        census_pct, stations_pct, started = _count_progress(escrutinio, source)
         children.append(
             ChildSummary(
                 **_child_identity(item, index),
@@ -675,52 +735,99 @@ def build_children(
                 latest_turnout_pct=latest.turnout_pct if latest else None,
                 previous_turnout_pct=latest.previous.turnout_pct if latest and latest.previous else None,
                 seats_at_stake=_num(escrutinio.get("cargos"), source),
-                counted_pct=counted_pct,
+                census_counted_pct=census_pct,
+                polling_stations_counted_pct=stations_pct,
                 turnout_pct=_pct(escrutinio.get("participacion"), source),
                 total_votes=_num(escrutinio.get("votosTotales"), source),
-                leading_party=_leader(escrutinio.get("partidos"), source, parties, elec),
+                leading_party=_leader(escrutinio.get("partidos"), source, parties, elec) if started else None,
             )
         )
     return children
 
 
-def _explicit_winner_code(value: Any) -> Optional[str]:
+def _official_winner_code(value: Any, source: str) -> Optional[str]:
+    """Party code of a 'partidoGanador' marker for 'source', or None if absent or malformed.
+
+    Accepted shapes: a code ('1' or 1), an object with 'codigo', or either of them
+    qualified by data source ({'pro': ..., 'def': ...}). Anything else is ignored.
+    """
+    if isinstance(value, dict) and ("pro" in value or "def" in value):
+        value = value.get(source)
     if isinstance(value, dict):
         value = value.get("codigo")
-    if value is None or isinstance(value, bool) or value == "":
+    if isinstance(value, bool):
         return None
-    return str(value)
+    if isinstance(value, int):
+        value = str(value)
+    if not isinstance(value, str) or not is_current_party_code(value):
+        return None
+    return value.strip()
+
+
+def _is_tie(escrutinio: dict, rows: list[dict], source: str) -> tuple[bool, Optional[int], Optional[int]]:
+    """(tie, candidacies tied in votes, candidacies tied in seats) of a map entry."""
+    tied_votes = to_int(pick(escrutinio.get("numParEmpatadosVotos"), source)) or None
+    tied_seats = to_int(pick(escrutinio.get("numParEmpatadosCargos"), source)) or None
+    reported = pick(escrutinio.get("hayEmpate"), source) is True or (tied_votes or 0) >= 2
+    computed = len(rows) >= 2 and all(
+        _num(rows[0].get(key), source) == _num(rows[1].get(key), source) for key in ("cargos", "votos")
+    )
+    return reported or computed, tied_votes, tied_seats
 
 
 def build_winners(
     mapa: Any, source: str, parties: PartyCatalog, elec: int, index: NomenclatorIndex
 ) -> list[WinnerEntry]:
-    """Winning candidacy of every child territory (TopPartidosGanadores 'mapa' list)."""
+    """Winning candidacy of every child territory (TopPartidosGanadores 'mapa' list).
+
+    Nothing is reported for a territory until the selected source has counted
+    part of its census. The website winner marker ('partidoGanador') is kept
+    apart from the leader computed here, and ties are reported as such.
+    """
     entries = []
     for item in mapa or []:
         if not isinstance(item, dict):
             continue
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
-        partidos = [p for p in escrutinio.get("partidos") or [] if isinstance(p, dict)]
-        winner = None
-        code = _explicit_winner_code(escrutinio.get("partidoGanador"))
-        if code is not None:
-            row = next((p for p in partidos if str(p.get("codigo")) == code), {"codigo": code})
-            winner = _brief(row, source, parties, elec)
+        census_pct, _, started = _count_progress(escrutinio, source)
+        rows = _ranked_rows(escrutinio.get("partidos"), source)
+        official = inferred = None
+        tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source)
+        if started:
+            code = _official_winner_code(escrutinio.get("partidoGanador"), source)
+            if code is not None:
+                row = next((p for p in rows if str(p.get("codigo")) == code), {"codigo": code})
+                official = _brief(row, source, parties, elec)
+            if rows and not tie:
+                inferred = _brief(rows[0], source, parties, elec)
+        if not started:
+            basis = "not_started"
+        elif official is not None:
+            basis = "official"
+        elif tie:
+            basis = "tie"
+        elif inferred is not None:
+            basis = "inferred_leader"
         else:
-            winner = _leader(partidos, source, parties, elec)
-        winner_seats = _num(escrutinio.get("partidoGanadorCargos"), source)
+            basis = "not_started"
+        winner = official or (inferred if basis == "inferred_leader" else None)
+        winner_seats = _num(escrutinio.get("partidoGanadorCargos"), source) if official is not None else None
         if winner_seats is None and winner is not None:
             winner_seats = winner.seats
         entries.append(
             WinnerEntry(
                 **_child_identity(item, index),
+                count_started=started,
+                winner_basis=basis,
                 winner=winner,
+                official_winner=official,
+                inferred_leader=inferred,
                 winner_seats=winner_seats,
                 seats_at_stake=_num(escrutinio.get("cargos"), source),
-                counted_pct=_pct(escrutinio.get("porcCensoNocheEscrutado"), source),
+                census_counted_pct=census_pct,
                 turnout_pct=_pct(escrutinio.get("participacion"), source),
-                tied_by_votes=to_int(escrutinio.get("numParEmpatadosVotos")) or None,
+                tied_by_votes=tied_votes,
+                tied_by_seats=tied_seats,
             )
         )
     return entries

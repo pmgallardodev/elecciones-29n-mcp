@@ -94,6 +94,19 @@ def test_status_reports_phase_source_and_next_step(api):
     assert status.source.phase == 1 and status.source.fetched_at
 
 
+@pytest.mark.parametrize(
+    "config", [{}, {"numeroDeFase": 9, "source": "pro"}, {"numeroDeFase": 2}]
+)
+def test_invalid_config_becomes_a_retriable_tool_error(api, config):
+    api.overrides[CONFIG_PATH] = config
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_status())
+    assert "configuration" in str(info.value) and "again" in str(info.value)
+    with pytest.raises(ToolError):
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert api.scope_calls() == []
+
+
 def test_waf_403_becomes_an_actionable_tool_error(api):
     api.failures[CONFIG_PATH] = html_error(403)
     with pytest.raises(ToolError) as info:
@@ -112,7 +125,8 @@ def test_search_scopes_returns_ids_parents_and_child_levels(api):
     province = result.scopes[0]
     assert province.scope_id == MADRID_PROVINCE
     assert [p.name for p in province.parents] == ["España", "Comunidad de Madrid"]
-    assert [lvl.level for lvl in province.child_levels] == [70, 90]
+    # 'ma' announces [70, 90]; only municipalities exist in the province hierarchy.
+    assert [lvl.level for lvl in province.child_levels] == [90]
     assert province.is_constituency is True
     assert province.official_url == f"{WEB_URL}/avances/3"
     assert "elecciones29n_get_scope_results" in result.next_step
@@ -214,7 +228,9 @@ def test_winners_map_during_the_count(api):
     assert result.count_started is True
     assert result.total == 4 and result.level_label == "PROVINCIA"
     first = result.territories[0]
-    assert (first.name, first.winner.acronym, first.winner_seats, first.counted_pct) == ("A CORUÑA", "PSOE", 4, 61.2)
+    assert (first.name, first.winner.acronym, first.winner_seats, first.census_counted_pct) == (
+        "A CORUÑA", "PSOE", 4, 61.2)
+    assert first.winner_basis == "inferred_leader"
     assert [(t.acronym, t.territories_won, t.seats) for t in result.tally] == [("PSOE", 1, 4)]
 
 

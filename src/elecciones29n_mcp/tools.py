@@ -53,6 +53,7 @@ from .models import (
 )
 from .utils import (
     DATA_SOURCE_LABELS,
+    InvalidConfigError,
     NomenclatorIndex,
     PartyCatalog,
     build_children,
@@ -190,9 +191,17 @@ async def _fetch_versioned(path: str, version_key: str, expected_version: Any) -
 
 
 async def _load_config() -> dict:
+    """Web configuration, validated: the phase and data source decide which data is read."""
     config = await _fetch(CONFIG_PATH, CONFIG_TTL)
-    if not isinstance(config, dict):
+    if not isinstance(config, dict) or not config:
         raise ToolError("The results website returned an empty configuration. Please try again in a moment.")
+    try:
+        build_status_fields(config)
+    except InvalidConfigError as e:
+        raise ToolError(
+            f"The results website returned an incomplete configuration ({e}). This is usually a "
+            "transient publication glitch: call the tool again in about 10 seconds. Do not assume a phase."
+        ) from e
     return config
 
 
@@ -644,10 +653,12 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     - params.limit (1-1000, default 200).
 
     WHAT IT RETURNS:
-    - territories: per child: scope_id, code, name, 'winner' (code, acronym, name, color, votes,
-      votes_pct, seats; null while nothing is counted), 'winner_seats', 'seats_at_stake',
-      'counted_pct' (census counted) and 'turnout_pct'.
-    - tally: territories won and seats per candidacy, most territories first.
+    - territories: per child: scope_id, code, name, 'count_started', 'winner_basis' ('official'
+      winner marked by the website, 'inferred_leader' computed from seats then votes, 'tie' or
+      'not_started'), 'winner' (code, acronym, name, color, votes, votes_pct, seats; null while
+      not started or tied), 'official_winner', 'inferred_leader', 'winner_seats',
+      'seats_at_stake', 'census_counted_pct', 'turnout_pct' and the reported ties.
+    - tally: territories won and seats per candidacy, most territories first (ties excluded).
     - count_started, total, truncated, next_step and source.
 
     OPERATING NOTES:
@@ -704,7 +715,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     parties = await _load_parties(config)
     mapa = payload.get("mapa") if isinstance(payload, dict) else None
     entries = build_winners(mapa, source, parties, chamber.elec, index)
-    started = any(e.winner is not None or (e.counted_pct or 0) > 0 for e in entries)
+    started = any(e.count_started for e in entries)
     shown = entries[: params.limit]
     if not entries:
         step = "No child territories were returned for this level. Check the scope and level and try again later."
@@ -715,7 +726,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         )
     else:
         step = (
-            f"Report each winner with its 'counted_pct' ({DATA_SOURCE_LABELS[source]} results). 'tally' sums "
+            f"Report each winner with its 'census_counted_pct' ({DATA_SOURCE_LABELS[source]} results) and say "
+            "whether it is the official winner or only the current leader ('winner_basis'). 'tally' sums "
             "the territories won by each candidacy. For seat totals call 'elecciones29n_get_scope_results' "
             "on the parent scope."
         )

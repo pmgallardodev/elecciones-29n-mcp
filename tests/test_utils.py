@@ -8,6 +8,7 @@ count figures are zero); phase-2 behaviour is tested on copies with injected val
 import pytest
 
 from elecciones29n_mcp.utils import (
+    InvalidConfigError,
     NomenclatorIndex,
     PartyCatalog,
     build_children,
@@ -121,6 +122,8 @@ def test_parents_are_resolved_recursively_from_the_top(congreso):
 def test_child_levels_and_constituency_relation_depend_on_the_chamber(congreso, senado):
     assert congreso.child_levels(congreso.get(SPAIN)) == [20, 30]
     assert congreso.child_levels(congreso.get(MADRID_CITY)) == []
+    # 'ma' announces [70, 90] but the hierarchy 'h' only holds municipalities (as the website filters it).
+    assert congreso.child_levels(congreso.get(MADRID_PROVINCE)) == [90]
     assert congreso.is_constituency(congreso.get(MADRID_PROVINCE)) is True
     assert congreso.is_constituency(congreso.get(SPAIN)) is False
     assert congreso.is_constituency(congreso.get(EIVISSA)) is False
@@ -192,11 +195,14 @@ def test_build_count_before_counting_starts(load_fixture, parties):
     assert count.started is False
     assert count.seats_at_stake == 350
     assert count.previous.call == "07-23"
-    assert count.previous.turnout_pct == 70.4
+    # The 2023 baseline is always the definitive count, whatever the current source.
+    assert count.previous.turnout_pct == 66.59
+    assert count.previous.total_votes == 24952447
     psoe = next(p for p in count.parties if p.code == "1")
     assert psoe.acronym == "PSOE"
     assert psoe.previous.code == "2"
-    assert psoe.previous.seats == 122
+    assert psoe.previous.seats == 121
+    assert psoe.previous.votes == 7821718
     assert build_count(None, None, "pro", parties, elec=2) is None
 
 
@@ -260,11 +266,140 @@ def test_build_winners_before_and_after_counting(load_fixture, congreso, parties
         {"codigo": "10", "cargos": {"pro": 5, "def": 0}, "votos": {"pro": 1200, "def": 0},
          "porcentaje": {"pro": 48.0, "def": 0.0}},
     ]
+    mapa[1]["escrutinio"]["porcCensoNocheEscrutado"] = {"pro": 10.0, "def": 0.0}
     mapa[1]["escrutinio"]["partidoGanador"] = "1"
     mapa[1]["escrutinio"]["partidoGanadorCargos"] = {"pro": 2, "def": 0}
     after = build_winners(mapa, "pro", parties, 2, congreso)
     assert after[0].winner.acronym == "ESCAÑOS EN BLANCO"
-    assert (after[0].winner_seats, after[0].counted_pct) == (5, 55.5)
+    assert after[0].winner_basis == "inferred_leader" and after[0].official_winner is None
+    assert (after[0].winner_seats, after[0].census_counted_pct) == (5, 55.5)
     assert after[1].winner.acronym == "PSOE" and after[1].winner_seats == 2
+    assert after[1].winner_basis == "official" and after[1].official_winner.acronym == "PSOE"
     tally = tally_winners(after)
     assert [(t.code, t.territories_won, t.seats) for t in tally] == [("10", 1, 5), ("1", 1, 2)]
+
+
+# ---------------------------------------------------------------------------
+# Audit fixes: configuration, baselines, placeholders and winners
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "config",
+    [{}, {"numeroDeFase": 7, "source": "pro"}, {"numeroDeFase": 2}, {"numeroDeFase": 2, "source": "x"}],
+)
+def test_invalid_config_is_rejected_instead_of_defaulting(config):
+    with pytest.raises(InvalidConfigError) as info:
+        build_status_fields(config)
+    assert "numeroDeFase" in str(info.value) or "source" in str(info.value)
+
+
+def test_previous_turnout_is_always_the_definitive_figure(load_fixture):
+    avances = load_fixture("scope_day_nacional_nomap")["scope"]["avances"]
+    ant = avances["avances"][0]["avancesAnt"][0]
+    ant["votos"] = {"pro": 14000000, "def": 14226892}
+    ant["participacion"] = {"pro": 40.0, "def": 40.48}
+    first = build_turnout(avances, "pro").updates[0]
+    assert (first.previous.votes, first.previous.turnout_pct) == (14226892, 40.48)
+    assert first.previous.delta_votes == 2221655
+
+
+def test_count_deltas_use_the_current_source_and_baseline_stays_definitive(load_fixture, parties):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    escrutinio = scope["escrutinio"]
+    escrutinio["mesasEscrutadas"] = {"pro": 100, "def": 0}
+    escrutinio["porcCensoNocheEscrutado"] = {"pro": 10.0, "def": 0.0}
+    psoe = next(p for p in escrutinio["partidos"] if p["codigo"] == "1")
+    psoe["votos"] = {"pro": 1000, "def": 0}
+    psoe["partidosEnfrentamiento"][0]["delta"] = {
+        "votos": {"pro": -7820718, "def": -7821718},
+        "votosPorc": {"pro": -1.5, "def": -31.68},
+        "cargos": {"pro": -120, "def": -121},
+    }
+    count = build_count(escrutinio, scope["escrutinioAnt"], "pro", parties, elec=2)
+    comparison = next(p for p in count.parties if p.code == "1").previous
+    assert (comparison.votes, comparison.seats) == (7821718, 121)
+    assert (comparison.delta_votes, comparison.delta_votes_pct, comparison.delta_seats) == (-7820718, -1.5, -120)
+    assert count.previous.total_votes == 24952447
+
+
+def test_placeholder_rows_are_not_current_candidacies(load_fixture, parties):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    escrutinio = scope["escrutinio"]
+    escrutinio["partidos"].append({"cargos": {"pro": 0, "def": 0}, "votos": {"pro": 5, "def": 5}})
+    count = build_count(escrutinio, scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert [p.code for p in count.parties if p.code in ("00", "")] == []
+    assert len(count.parties) == 3
+    assert [(w.code, w.acronym, w.seats) for w in count.withdrawn_previous] == [("10", "SUMAR", 31)]
+
+
+def test_child_leader_ignores_placeholders_and_uncounted_sources(load_fixture, congreso, parties):
+    mapa = load_fixture("scope_night_top_ganadores_map30")["mapa"]
+    escrutinio = mapa[0]["escrutinio"]
+    escrutinio["porcCensoNocheEscrutado"] = {"pro": 20.0, "def": 0.0}
+    escrutinio["partidos"] = [
+        {"codigo": "00", "cargos": {"pro": 9, "def": 9}, "votos": {"pro": 9999, "def": 9999}},
+        {"codigo": "1", "cargos": {"pro": 2, "def": 0}, "votos": {"pro": 900, "def": 0}},
+    ]
+    pro = build_children(mapa, "pro", parties, 2, congreso)[0]
+    assert pro.leading_party.code == "1"
+    assert (pro.census_counted_pct, pro.polling_stations_counted_pct) == (20.0, None)
+    definitive = build_children(mapa, "def", parties, 2, congreso)[0]
+    assert definitive.leading_party is None
+
+
+def _winner_entry(load_fixture, **escrutinio):
+    mapa = load_fixture("scope_night_top_ganadores_map30")["mapa"][:1]
+    mapa[0]["escrutinio"].update(escrutinio)
+    return mapa
+
+
+ROWS = [
+    {"codigo": "1", "cargos": {"pro": 4, "def": 3}, "votos": {"pro": 1000, "def": 900}},
+    {"codigo": "10", "cargos": {"pro": 3, "def": 3}, "votos": {"pro": 800, "def": 950}},
+]
+
+
+def test_no_winner_while_the_selected_source_has_not_counted(load_fixture, congreso, parties):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                         partidoGanador="1", partidos=ROWS)
+    entry = build_winners(mapa, "def", parties, 2, congreso)[0]
+    assert entry.count_started is False and entry.winner_basis == "not_started"
+    assert entry.winner is None and entry.official_winner is None and entry.inferred_leader is None
+    pro = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert pro.count_started is True and pro.winner_basis == "official" and pro.winner.code == "1"
+
+
+def test_source_qualified_winner_marker_is_read_per_source(load_fixture, congreso, parties):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 5.0},
+                         partidoGanador={"pro": "1", "def": None}, partidos=ROWS)
+    pro = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert pro.official_winner.code == "1"
+    definitive = build_winners(mapa, "def", parties, 2, congreso)[0]
+    assert definitive.official_winner is None
+    assert definitive.winner_basis == "inferred_leader" and definitive.winner.code == "10"
+
+
+@pytest.mark.parametrize("marker", [["1"], True, 3.5, "00", {"codigo": ""}])
+def test_malformed_winner_markers_fall_back_to_the_inferred_leader(load_fixture, congreso, parties, marker):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                         partidoGanador=marker, partidos=ROWS)
+    entry = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert entry.official_winner is None
+    assert entry.winner_basis == "inferred_leader" and entry.inferred_leader.code == "1"
+
+
+def test_ties_are_reported_instead_of_a_winner(load_fixture, congreso, parties):
+    tied = [
+        {"codigo": "1", "cargos": {"pro": 3, "def": 0}, "votos": {"pro": 900, "def": 0}},
+        {"codigo": "10", "cargos": {"pro": 3, "def": 0}, "votos": {"pro": 900, "def": 0}},
+    ]
+    computed = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0}, partidos=tied)
+    entry = build_winners(computed, "pro", parties, 2, congreso)[0]
+    assert entry.winner_basis == "tie" and entry.winner is None
+    reported = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                             partidos=ROWS, numParEmpatadosVotos=2, numParEmpatadosCargos=2)
+    entry = build_winners(reported, "pro", parties, 2, congreso)[0]
+    assert entry.winner_basis == "tie" and entry.winner is None
+    assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 2)
+    assert tally_winners([entry]) == []

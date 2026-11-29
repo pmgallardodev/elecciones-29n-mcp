@@ -449,7 +449,12 @@ class PreviousCount(CountTotals):
 
 
 class CountInfo(CountTotals):
-    """Vote count (scrutiny) of the territory."""
+    """Vote count (scrutiny) of the territory.
+
+    Current figures and the 'delta_*' / 'change_vs_previous' differences use the
+    selected data source; the previous-election baseline ('previous' of the count
+    and of every party) is always the definitive count, as the official website shows it.
+    """
 
     started: bool = Field(description="False until the first counted polling stations are published.")
     updated_at: Optional[str] = None
@@ -458,11 +463,20 @@ class CountInfo(CountTotals):
     counted_pct: Optional[float] = Field(default=None, description="Percentage of polling stations counted.")
     census_counted: Optional[int] = None
     census_counted_pct: Optional[float] = None
-    parties: list[PartyResult] = Field(default_factory=list, description="Sorted by seats, then votes.")
+    parties: list[PartyResult] = Field(
+        default_factory=list,
+        description="Current candidacies sorted by seats, then votes (placeholder rows without a code are excluded).",
+    )
     candidates: list[CandidateResult] = Field(default_factory=list, description="Senate candidates (Senado only).")
-    previous: Optional[PreviousCount] = None
+    previous: Optional[PreviousCount] = Field(
+        default=None, description="Definitive totals of the previous election in the same territory."
+    )
     change_vs_previous: Optional[CountTotals] = Field(
         default=None, description="Difference with the previous election (current minus previous)."
+    )
+    withdrawn_previous: list[PartyComparison] = Field(
+        default_factory=list,
+        description="Candidacies of the previous election with no counterpart running in this one.",
     )
 
 
@@ -488,10 +502,18 @@ class ChildSummary(BaseModel):
     latest_turnout_pct: Optional[float] = None
     previous_turnout_pct: Optional[float] = None
     seats_at_stake: Optional[int] = None
-    counted_pct: Optional[float] = None
+    census_counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of the census already counted (porcCensoNocheEscrutado)."
+    )
+    polling_stations_counted_pct: Optional[float] = Field(
+        default=None,
+        description="Percentage of polling stations already counted (porcMesasEscrutadas); not every map reports it.",
+    )
     turnout_pct: Optional[float] = None
     total_votes: Optional[int] = None
-    leading_party: Optional[PartyBrief] = None
+    leading_party: Optional[PartyBrief] = Field(
+        default=None, description="Candidacy ahead (most seats, then votes); None until the selected source counts."
+    )
 
 
 class ScopeResultsOutput(BaseModel):
@@ -518,20 +540,44 @@ class ScopeResultsOutput(BaseModel):
 # ---------------------------------------------------------------------------
 
 
+WinnerBasis = Literal["official", "inferred_leader", "tie", "not_started"]
+
+
 class WinnerEntry(BaseModel):
-    """Winning candidacy of one child territory."""
+    """Winning (or leading) candidacy of one child territory."""
 
     scope_id: str
     code: Optional[str] = None
     name: str
     level: int
     level_label: str
-    winner: Optional[PartyBrief] = Field(default=None, description="None until votes are counted.")
+    count_started: bool = Field(
+        description="True once the selected data source has counted part of the census of this territory."
+    )
+    winner_basis: WinnerBasis = Field(
+        description=(
+            "'official' (winner marked by the website for the selected source), 'inferred_leader' (computed "
+            "here: most seats, then votes), 'tie' (no single leader) or 'not_started' (nothing counted yet)."
+        )
+    )
+    winner: Optional[PartyBrief] = Field(
+        default=None,
+        description="The official winner, else the inferred leader; None while not started or tied.",
+    )
+    official_winner: Optional[PartyBrief] = Field(
+        default=None, description="Winner marked by the website (partidoGanador) for the selected source."
+    )
+    inferred_leader: Optional[PartyBrief] = Field(
+        default=None, description="Candidacy with most seats, then votes, among the published rows."
+    )
     winner_seats: Optional[int] = None
     seats_at_stake: Optional[int] = None
-    counted_pct: Optional[float] = Field(default=None, description="Percentage of the census already counted.")
+    census_counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of the census already counted (selected source)."
+    )
     turnout_pct: Optional[float] = None
     tied_by_votes: Optional[int] = Field(default=None, description="Number of candidacies tied in votes, if reported.")
+    tied_by_seats: Optional[int] = Field(default=None, description="Number of candidacies tied in seats, if reported.")
 
 
 class WinnerTally(PartyInfo):
