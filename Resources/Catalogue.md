@@ -1,7 +1,8 @@
 # Catalogue and reference
 
 This page lists the chambers, election calls, phases, data sources, territory levels and example
-identifiers that the seven tools use, plus a short glossary of the terms you will meet in the results.
+identifiers that the nine tools use, how to sort and filter child territories, plus a short glossary of
+the terms you will meet in the results.
 
 **English** · [Spanish](Catalogue.es.md)
 
@@ -12,6 +13,9 @@ identifiers that the seven tools use, plus a short glossary of the terms you wil
 - [Phases](#phases)
 - [Data sources](#data-sources)
 - [Levels](#levels)
+- [Sorting and following a party](#sorting-and-following-a-party)
+- [Elected members](#elected-members)
+- [Official downloads](#official-downloads)
 - [Example scope identifiers](#example-scope-identifiers)
 - [Polling station codes](#polling-station-codes)
 - [Official website routes](#official-website-routes)
@@ -36,6 +40,9 @@ Pass the chamber as `chamber`. The default is `congreso`.
 - Senate votes are cast per candidate (`count.votes_per_candidate: true`): the website gives each
   candidacy seats and 0 votes, so the tools return its `votes` and `votes_pct` (and vote deltas) as
   `null` and keep the seats; the votes are in `count.candidates`.
+- `elecciones29n_get_party_breakdown` is Congreso only (Senate votes are per candidate), and
+  `elecciones29n_get_elected` lists names for the Senado only: the website never publishes the names
+  of elected deputies (see [Elected members](#elected-members)).
 - The territory tree also contains an internal `TOTAL` election (`elec` 99); the tools do not expose it.
 
 ## Election calls
@@ -50,8 +57,9 @@ Pass the chamber as `chamber`. The default is `congreso`.
 `elecciones29n_get_status` returns the current `phase`. The server reads the data of that phase (day
 data in phases 0 and 1, night data in phase 2), and its `next_step` hints tell the assistant not to
 report party results before the count is published. The configuration can lag behind the data: from
-20:00 on election day, while it still announces phase 0 or 1, `elecciones29n_get_scope_results` and
-`elecciones29n_get_winners_map` also read the night data (through the same cache) and return the count
+20:00 on election day, while it still announces phase 0 or 1, `elecciones29n_get_scope_results`,
+`elecciones29n_get_winners_map`, `elecciones29n_get_party_breakdown` and `elecciones29n_get_elected`
+also read the night data (through the same cache) and return the count
 only when the selected source shows positive current figures (votes, or a counted share of polling
 stations or census). Such results carry `count_published: true` and a `phase_note`; `phase` stays as
 the configuration reports it. A night payload with zeros (and the 2023 data it always carries) is not
@@ -84,6 +92,22 @@ The source used is always returned in `data_source` and in `source.data_source`.
 figures (the `07-23` baseline of totals, turnout and party comparisons) are always the definitive
 count, as the official website shows them; current figures and their deltas use the selected source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas (`withdrawn_previous`). No official pairing of 2023 and 29N Senate candidacies exists: a Senado candidacy's `previous` is always `null` (not comparable, never a new candidacy), and its 2023 candidacies come in `previous_unpaired` (2023 seats, no deltas, not known to be withdrawn): do not match them by name. `count.previous_call` gives the whole 2023 Senate count as a separate table (`comparable: false`), as the website shows it. A row with code `9999` that no catalogued candidacy carries is ignored. A Senate candidate's `elected` is `null` until the selected source has started counting.
 
+### Comparing with 2023
+
+Election-night figures leave out the vote of electors residing abroad (CERA), which only the definitive
+count adds. Compare like with like; `count.cera_note` says so when the payload carries 2023 night figures.
+
+| Compare | With | Fields |
+| --- | --- | --- |
+| Tonight's provisional count (`pro`) | The 2023 election-night count | `provisional_turnout_pct`; per Congreso party `previous.provisional_votes`, `provisional_votes_pct`, `provisional_seats` and the derived `provisional_delta_votes`, `provisional_delta_votes_pct`, `provisional_delta_seats` |
+| The definitive count (`def`) | The 2023 definitive count | `votes`, `votes_pct`, `seats`, `turnout_pct`, `delta_*` and `change_vs_previous` (the baseline the website always shows) |
+
+- The `provisional_delta_*` fields are computed by this server (current minus 2023 provisional), not
+  published by the website, and only for `pro` once counting has started.
+- The official `delta_*` fields are unchanged: they compare with the 2023 definitive count and match the
+  website.
+- Senado: only the seats are kept, since votes are cast per candidate.
+
 ## Levels
 
 Give a level as a number or as a name, in Spanish or English (accents and case are ignored).
@@ -107,6 +131,91 @@ Give a level as a number or as a name, in Spanish or English (accents and case a
 - A scope with no `child_levels` cannot be broken down: search the smaller territories directly.
 - For the Senado, `elecciones29n_get_winners_map` also accepts `circunscripciones` (`constituencies`),
   only on España, as the official website offers it.
+
+## Sorting and following a party
+
+`elecciones29n_get_scope_results` (with `children_level`), `elecciones29n_get_winners_map` and
+`elecciones29n_get_party_breakdown` accept a sort key and an order. Without a key, territories keep the
+website order.
+
+| Sort key | `children_sort_by` | Winners map `sort_by` | Party breakdown `sort_by` | Meaning |
+| --- | --- | --- | --- | --- |
+| `name` | Yes | Yes | Yes | Alphabetical. |
+| `turnout_pct` | Yes | Yes | | Night turnout, or the latest turnout update on election day. |
+| `delta_turnout_pct` | Yes | | | Turnout change vs 2023. |
+| `census_counted_pct` | Yes | Yes | Yes | Share of the census counted. |
+| `total_votes` | Yes | | | Votes cast. |
+| `leader_votes_pct` | Yes | | | Share of the leading candidacy. |
+| `winner_votes_pct` | | Yes | | Share of the winner. |
+| `winner_seats` | | Yes | | Seats of the winner. |
+| `party_votes_pct` | Needs `children_party` | Needs `party` | | Share of the followed candidacy. |
+| `party_delta_pct` | Needs `children_party` and `children_detail="full"` | | | Change of that share vs 2023, in points. |
+| `last_seat_votes_short` | Yes | Yes | | Votes the challenger lacks for the last seat (counted Congreso provinces). |
+| `votes_pct` | | | Yes | Share of the candidacy. |
+| `seats` | | | Yes | Seats of the candidacy. |
+| `delta_votes_pct` | | | Yes | Change in points vs 2023. |
+
+- **Order** (`children_order`, `order`): `asc` or `desc`. The default is `asc` for `name` and
+  `last_seat_votes_short` (closest last-seat races first) and `desc` for the rest. Territories without
+  the value always go last.
+- **Top N**: `children_limit` and the winners map `limit` apply after the sort. The winners map `tally`
+  still counts every territory.
+- **Following a party** (`children_party`, winners map `party`, party breakdown `party`): give its
+  code, acronym or name words (`PP`, `PSOE`, `Vox`). It is resolved with the candidacies catalogue and
+  widened to its group (*agrupación*), so regional brands count (PSOE includes PSC, PSdeG-PSOE...). An
+  ambiguous or unknown party is an error. The result echoes it as `children_party` or `party`, with the
+  `codes` of its group, and each territory carries `party_result` (code, acronym, rank, votes,
+  votes_pct, seats).
+- **Summary rows hold the top 3 only**: the night summary map and the winners map list the three best
+  candidacies of each territory, so `party_result: null` means the party is not among them, never zero.
+- **Children detail** (`children_detail`): `summary` (default, the website map) or `full`. Full
+  children add `polling_stations_counted`, `totals` and `parties` (every candidacy with
+  `previous_votes_pct`, `delta_votes_pct` and `delta_seats`); with `children_party`, `party_result`
+  carries those 2023 fields instead of `parties`. Full rows have no website winner marker, so
+  `leader_basis` is `inferred_leader` or `tie`, never `official`. For the Congreso provinces of España,
+  full mode reads the website home payload in one request (turnout included); the summary stays on the
+  winners map, which carries the tie markers. If full cannot be read, the result falls back to the
+  summary (`children_detail: "summary"`) and `children_warning` says why. Full is several times larger:
+  on large areas pass a party and a small `children_limit`.
+- **One party in every province**: `elecciones29n_get_party_breakdown(party, chamber="congreso",
+  data_source, sort_by, order)` returns `national` and `territories[]` from one request; each `result`
+  carries `previous_votes_pct`, `delta_votes_pct` and `delta_seats`. Congreso only. Always state each
+  territory's `census_counted_pct`.
+
+## Elected members
+
+`elecciones29n_get_elected(chamber)` takes a required `chamber` (and an optional `data_source`); it
+needs no `scope_id`.
+
+| `chamber` | What it returns |
+| --- | --- |
+| `senado` | `elected`: every elected senator (name, code, party, votes, votes_pct, ballot order, constituency); `parties`: senators per candidacy; `constituencies`: progress of every Senate constituency (census and polling stations counted, `seats_at_stake`, `elected_count`); the national `seats_at_stake`; `unavailable_breakdowns`. |
+| `congreso` | `names_published: false`. The website never publishes the names of elected deputies: never invent them; use `elecciones29n_get_scope_results` for the seats per candidacy. |
+
+- `elected` is `null` before counting starts. While counting goes on the elected flags follow the
+  current count and can change: present them as provisional, with each constituency's
+  `census_counted_pct`.
+- Report the provinces in `unavailable_breakdowns` as missing: their island constituencies could not
+  be read, so their senators are not listed.
+- Eivissa and Formentera carry a `note`: they formed one constituency (Ibiza-Formentera) in 2023 and
+  elect one senator each in 2026.
+- Senators designated by the regional parliaments are not part of these results.
+
+## Official downloads
+
+`elecciones29n_get_status` returns `downloads`, the files the website lists on its downloads page, and
+`downloads_note`. Until links exist the list is empty and the note says they are not published yet;
+`next_step` points to them once they exist.
+
+| `group` | Contents |
+| --- | --- |
+| `resultados` | "Resultados de mesa": the official per-polling-station results files. |
+| `dossier` | Results dossier. |
+| `electron` | Results app. |
+
+Each file carries `group`, `group_title`, `title`, `chamber`, `data_source` (`pro` or `def`),
+`constituency_code` (per-constituency files), `format` (from the extension or title) and `url`. The URLs
+point to the official website; the tools do not read the file contents, so give the user the link.
 
 ## Example scope identifiers
 
@@ -164,13 +273,15 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 
 | Endpoint | Used by |
 | --- | --- |
-| `/backend-difu/web/getConfig` | Every tool (phase, data source, versions). |
+| `/backend-difu/web/getConfig` | Every tool (phase, data source, versions) and the official `downloads` of the status. |
 | `/backend-difu/nomenclator/getNomenclator` | Territory search and validation (cached). |
 | `/backend-difu/nomenclator/getPartidosColorAgrup` | Candidacy names, acronyms and colors (cached). |
 | `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{moment}/0` | Results of one territory (day data in phases 0 and 1, night data in phase 2). During the count, the day copy (`/1/2/0/0`) also supplies constitution and turnout. Polling places (level 110) answer HTTP 403, day and night, also to the website itself: the website does not publish results per polling place. |
 | `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/0/1/{level}` | Results plus child summaries in phases 0 and 1. |
+| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/1/1/{level}` | Every candidacy of each child at night (`children_detail="full"`), and the Senate candidates of every constituency for `elecciones29n_get_elected` (España with level `30`, plus level `70` for the provinces made of islands). |
 | `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{level}` | Winners map, and results plus child summaries during the count (the route the website uses). |
 | `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Winners map of the Senate constituencies (España only). |
+| `/backend-difu/scope/data/getHome/{elec}` | España and its provinces with every candidacy (the website home request): `elecciones29n_get_party_breakdown` and `children_detail="full"` on the provinces of España (Congreso). |
 | `/backend-difu/scope/data/getScopesLocalMesa/{scope_id}/{elec}` | Polling stations of a polling place. *Inferred from the website code, not yet validated live* (HTTP 404 until published). |
 | `/backend-difu/scope/data/getImagen/{mesa_code}/{elec}` | Tally sheet of a polling station (base64 document; PDF expected, JPEG/PNG/TIFF also accepted by signature). Takes the polling station **code**, not a `scope_id`. *Inferred from the website code, not yet validated live.* |
 
@@ -193,7 +304,13 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | **Unpaired 2023 candidacy** (`previous_unpaired`) | A 2023 candidacy of a payload that pairs none with 29N (Senado): 2023 seats only, not known to be withdrawn. Kept for compatibility; `previous_call` is the full table. |
 | **Previous call table** (`previous_call`) | Senado only: the whole 2023 count of the territory as its own table, as the website shows it (`comparable: false`, never paired with 29N): `candidacies` (2023 codes and seats), `candidates` (votes and `elected` of 2023) and `seats_at_stake`. |
 | **Last seat** (`last_seat`) | Duel for the last seat of a Congreso province: the `holder`, the closest `challenger`, the votes (`challenger_votes_short`) and points (`challenger_pct_short`) it lacks and the website rating of that margin (`margin_level`, from `ajuste`: 0 `very_tight`, 1 `tight`, 2 `comfortable`). It is in `count.last_seat` and, once counted, in each night child and winners map entry. |
+| **Party focus** (`children_party`, `party`) | A candidacy followed in every territory, resolved to its group; each territory carries `party_result`. In summary rows (top 3 per territory) `null` means not among them, never zero. |
+| **Children detail** (`children_detail`) | `summary` (the website map) or `full` (every candidacy of each child with its 2023 share and change); `children_warning` is set when full could not be read. |
+| **2023 provisional baseline** (`provisional_*`) | The 2023 election-night figures (without the vote from abroad), the like-for-like comparison for tonight's provisional count; `provisional_delta_*` are derived by this server. See [Comparing with 2023](#comparing-with-2023). |
+| **CERA** | *Censo Electoral de Residentes Ausentes*: electors residing abroad, whose vote only the definitive count includes (`count.cera_note`). |
 | **Children 2023 turnout** (`previous_turnout_pct`) | The 2023 turnout a child is compared with: on day maps the one at the same time of day; on night maps the final 2023 turnout (definitive, with voters abroad), with `previous_provisional_turnout_pct` (2023 election night) and the website change `delta_turnout_pct`. |
+| **Elected senators** (`elected`) | Senators marked elected by the current count, listed by `elecciones29n_get_elected`; provisional while counting. Deputies' names are never published (`names_published: false`). |
+| **Resultados de mesa** | Official per-polling-station results files (`downloads` group `resultados` in the status); the tools give their links but do not read them. |
 | **Seats at stake** (*cargos*) | Seats elected in a constituency (`seats_at_stake`). |
 | **Candidacy** (*candidatura*) | A party, federation or coalition on the ballot, with its `code`, `acronym` (*siglas*), `name` and `color`. |
 | **Group** (*agrupación*) | Code that joins candidacies running under different names in different territories. |

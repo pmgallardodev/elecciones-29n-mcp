@@ -1,8 +1,8 @@
 # Catálogo y referencia
 
 Esta página recoge las cámaras, convocatorias, fases, orígenes de datos, niveles territoriales e
-identificadores de ejemplo que usan las siete herramientas, junto con un breve glosario de los términos
-que aparecen en los resultados.
+identificadores de ejemplo que usan las nueve herramientas, cómo ordenar y filtrar los territorios hijos,
+junto con un breve glosario de los términos que aparecen en los resultados.
 
 [Inglés](Catalogue.md) · **Español**
 
@@ -13,6 +13,9 @@ que aparecen en los resultados.
 - [Fases](#fases)
 - [Orígenes de datos](#orígenes-de-datos)
 - [Niveles](#niveles)
+- [Ordenación y seguimiento de una candidatura](#ordenación-y-seguimiento-de-una-candidatura)
+- [Electos](#electos)
+- [Descargas oficiales](#descargas-oficiales)
 - [Identificadores de ámbito de ejemplo](#identificadores-de-ámbito-de-ejemplo)
 - [Códigos de mesa](#códigos-de-mesa)
 - [Rutas de la web oficial](#rutas-de-la-web-oficial)
@@ -38,6 +41,9 @@ La cámara se indica con `chamber`. El valor por defecto es `congreso`.
 - En el Senado se vota a cada candidato (`count.votes_per_candidate: true`): la web da a cada
   candidatura escaños y 0 votos, así que las herramientas devuelven sus `votes` y `votes_pct` (y las
   diferencias de votos) como `null` y conservan los escaños; los votos están en `count.candidates`.
+- `elecciones29n_get_party_breakdown` solo admite el Congreso (en el Senado se vota a cada candidato), y
+  `elecciones29n_get_elected` solo da nombres en el Senado: la web nunca publica los nombres de los
+  diputados electos (véase [Electos](#electos)).
 - El árbol de territorios contiene también una elección interna `TOTAL` (`elec` 99); las herramientas
   no la exponen.
 
@@ -54,8 +60,8 @@ La cámara se indica con `chamber`. El valor por defecto es `congreso`.
 la jornada en las fases 0 y 1, datos de la noche en la fase 2), y sus indicaciones `next_step` piden al
 asistente que no informe de resultados por candidatura antes de que se publique el escrutinio. La
 configuración puede ir por detrás de los datos: desde las 20:00 del día de la elección, mientras siga
-anunciando la fase 0 o 1, `elecciones29n_get_scope_results` y `elecciones29n_get_winners_map` también
-leen los datos de la noche (con la misma caché) y solo devuelven el escrutinio cuando la fuente
+anunciando la fase 0 o 1, `elecciones29n_get_scope_results`, `elecciones29n_get_winners_map`,
+`elecciones29n_get_party_breakdown` y `elecciones29n_get_elected` también leen los datos de la noche (con la misma caché) y solo devuelven el escrutinio cuando la fuente
 seleccionada muestra cifras actuales positivas (votos, o un porcentaje escrutado de mesas o de censo).
 Esos resultados llevan `count_published: true` y una `phase_note`; `phase` se mantiene tal como la
 anuncia la configuración. Unos datos de la noche a cero (con los datos de 2023 que siempre incluyen) no
@@ -101,6 +107,23 @@ como una tabla aparte (`comparable: false`), como la muestra la web. Se ignora l
 ninguna candidatura del catálogo. El campo `elected` de un candidato al
 Senado es `null` hasta que el origen elegido haya empezado a escrutar.
 
+### Comparación con 2023
+
+Las cifras de la noche electoral no incluyen el voto de los electores residentes en el extranjero (CERA),
+que solo se suma en el escrutinio definitivo. Deben compararse cifras equivalentes; `count.cera_note` lo
+indica cuando los datos incluyen las cifras de la noche de 2023.
+
+| Comparar | Con | Campos |
+| --- | --- | --- |
+| El escrutinio provisional de esta noche (`pro`) | El escrutinio de la noche electoral de 2023 | `provisional_turnout_pct`; por candidatura del Congreso, `previous.provisional_votes`, `provisional_votes_pct`, `provisional_seats` y los derivados `provisional_delta_votes`, `provisional_delta_votes_pct`, `provisional_delta_seats` |
+| El escrutinio definitivo (`def`) | El escrutinio definitivo de 2023 | `votes`, `votes_pct`, `seats`, `turnout_pct`, `delta_*` y `change_vs_previous` (la referencia que muestra siempre la web) |
+
+- Los campos `provisional_delta_*` los calcula este servidor (cifra actual menos la provisional de
+  2023); no los publica la web, y solo se rellenan con `pro` una vez iniciado el escrutinio.
+- Los campos oficiales `delta_*` no cambian: comparan con el escrutinio definitivo de 2023 y coinciden
+  con la web.
+- Senado: solo se conservan los escaños, porque se vota a cada candidato.
+
 ## Niveles
 
 Un nivel se indica con un número o con un nombre, en español o en inglés (sin distinguir tildes ni
@@ -126,6 +149,95 @@ mayúsculas).
   directamente.
 - Para el Senado, `elecciones29n_get_winners_map` acepta también `circunscripciones` (`constituencies`),
   solo en España, como la ofrece la web oficial.
+
+## Ordenación y seguimiento de una candidatura
+
+`elecciones29n_get_scope_results` (con `children_level`), `elecciones29n_get_winners_map` y
+`elecciones29n_get_party_breakdown` admiten una clave de ordenación y un sentido. Sin clave, los
+territorios mantienen el orden de la web.
+
+| Clave | `children_sort_by` | `sort_by` del mapa de ganadores | `sort_by` del desglose por candidatura | Significado |
+| --- | --- | --- | --- | --- |
+| `name` | Sí | Sí | Sí | Orden alfabético. |
+| `turnout_pct` | Sí | Sí | | Participación de la noche, o el último avance durante la jornada. |
+| `delta_turnout_pct` | Sí | | | Diferencia de participación con 2023. |
+| `census_counted_pct` | Sí | Sí | Sí | Porcentaje del censo escrutado. |
+| `total_votes` | Sí | | | Votos emitidos. |
+| `leader_votes_pct` | Sí | | | Porcentaje de la candidatura que va en cabeza. |
+| `winner_votes_pct` | | Sí | | Porcentaje de la ganadora. |
+| `winner_seats` | | Sí | | Escaños de la ganadora. |
+| `party_votes_pct` | Requiere `children_party` | Requiere `party` | | Porcentaje de la candidatura seguida. |
+| `party_delta_pct` | Requiere `children_party` y `children_detail="full"` | | | Diferencia de ese porcentaje con 2023, en puntos. |
+| `last_seat_votes_short` | Sí | Sí | | Votos que le faltan a la aspirante para el último escaño (provincias del Congreso escrutadas). |
+| `votes_pct` | | | Sí | Porcentaje de la candidatura. |
+| `seats` | | | Sí | Escaños de la candidatura. |
+| `delta_votes_pct` | | | Sí | Diferencia en puntos con 2023. |
+
+- **Sentido** (`children_order`, `order`): `asc` o `desc`. Por defecto es `asc` para `name` y
+  `last_seat_votes_short` (primero los últimos escaños más ajustados) y `desc` para el resto. Los
+  territorios sin el valor van siempre al final.
+- **Los N primeros**: `children_limit` y el `limit` del mapa de ganadores se aplican después de ordenar.
+  El `tally` del mapa de ganadores sigue contando todos los territorios.
+- **Seguimiento de una candidatura** (`children_party`, `party` del mapa de ganadores, `party` del
+  desglose): se indica su código, sus siglas o palabras de su nombre (`PP`, `PSOE`, `Vox`). Se resuelve
+  con el catálogo de candidaturas y se amplía a su agrupación, de modo que cuentan las marcas regionales
+  (PSOE incluye PSC, PSdeG-PSOE...). Una candidatura ambigua o desconocida produce un error. El
+  resultado la devuelve en `children_party` o `party`, con los `codes` de su agrupación, y cada
+  territorio lleva `party_result` (código, siglas, posición, votos, porcentaje y escaños).
+- **Las filas resumidas solo traen las 3 primeras**: el mapa resumido de la noche y el mapa de ganadores
+  enumeran las tres mejores candidaturas de cada territorio, así que `party_result: null` significa que
+  la candidatura no está entre ellas, nunca cero.
+- **Detalle de los hijos** (`children_detail`): `summary` (por defecto, el mapa de la web) o `full`. Los
+  hijos en modo completo añaden `polling_stations_counted`, `totals` y `parties` (todas las
+  candidaturas, con `previous_votes_pct`, `delta_votes_pct` y `delta_seats`); con `children_party`,
+  `party_result` lleva esos campos de 2023 en lugar de `parties`. Las filas completas no traen el
+  marcador de ganador de la web, así que `leader_basis` es `inferred_leader` o `tie`, nunca `official`.
+  Para las provincias de España en el Congreso, el modo completo lee los datos de la portada de la web
+  en una sola petición (con la participación); el resumen sigue en el mapa de ganadores, que trae los
+  marcadores de empate. Si el modo completo no puede leerse, el resultado vuelve al resumen
+  (`children_detail: "summary"`) y `children_warning` explica el motivo. El modo completo es varias
+  veces más grande: en territorios amplios conviene indicar una candidatura y un `children_limit`
+  pequeño.
+- **Una candidatura en cada provincia**: `elecciones29n_get_party_breakdown(party, chamber="congreso",
+  data_source, sort_by, order)` devuelve `national` y `territories[]` con una sola petición; cada
+  `result` incluye `previous_votes_pct`, `delta_votes_pct` y `delta_seats`. Solo Congreso. Debe
+  indicarse siempre el `census_counted_pct` de cada territorio.
+
+## Electos
+
+`elecciones29n_get_elected(chamber)` recibe un `chamber` obligatorio (y un `data_source` opcional); no
+necesita `scope_id`.
+
+| `chamber` | Qué devuelve |
+| --- | --- |
+| `senado` | `elected`: cada senador electo (nombre, código, candidatura, votos, porcentaje, orden en la papeleta y circunscripción); `parties`: senadores por candidatura; `constituencies`: avance de cada circunscripción del Senado (censo y mesas escrutados, `seats_at_stake`, `elected_count`); el `seats_at_stake` nacional; `unavailable_breakdowns`. |
+| `congreso` | `names_published: false`. La web nunca publica los nombres de los diputados electos: no deben inventarse; los escaños por candidatura se obtienen con `elecciones29n_get_scope_results`. |
+
+- `elected` es `null` antes de que empiece el escrutinio. Mientras dura, las marcas de electo siguen el
+  recuento actual y pueden cambiar: deben presentarse como provisionales, con el `census_counted_pct` de
+  cada circunscripción.
+- Las provincias de `unavailable_breakdowns` deben indicarse como pendientes: no se pudieron leer sus
+  circunscripciones insulares, así que sus senadores no aparecen.
+- Eivissa y Formentera llevan una `note`: en 2023 formaban una sola circunscripción (Ibiza-Formentera) y
+  en 2026 cada isla elige un senador.
+- Los senadores designados por los parlamentos autonómicos no forman parte de estos resultados.
+
+## Descargas oficiales
+
+`elecciones29n_get_status` devuelve `downloads`, los archivos que la web enumera en su página de
+descargas, y `downloads_note`. Mientras no haya enlaces, la lista está vacía y la nota indica que aún no
+se han publicado; `next_step` remite a ellos cuando existen.
+
+| `group` | Contenido |
+| --- | --- |
+| `resultados` | «Resultados de mesa»: los archivos oficiales de resultados por mesa. |
+| `dossier` | Dosier de resultados. |
+| `electron` | Aplicación de resultados. |
+
+Cada archivo lleva `group`, `group_title`, `title`, `chamber`, `data_source` (`pro` o `def`),
+`constituency_code` (archivos por circunscripción), `format` (según la extensión o el título) y `url`.
+Las URL apuntan a la web oficial; las herramientas no leen el contenido de los archivos, así que debe
+facilitarse el enlace al usuario.
 
 ## Identificadores de ámbito de ejemplo
 
@@ -183,13 +295,15 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 
 | Endpoint | Usado por |
 | --- | --- |
-| `/backend-difu/web/getConfig` | Todas las herramientas (fase, origen de datos, versiones). |
+| `/backend-difu/web/getConfig` | Todas las herramientas (fase, origen de datos, versiones) y las `downloads` oficiales del estado. |
 | `/backend-difu/nomenclator/getNomenclator` | Búsqueda y validación de territorios (en caché). |
 | `/backend-difu/nomenclator/getPartidosColorAgrup` | Nombres, siglas y colores de las candidaturas (en caché). |
 | `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{momento}/0` | Resultados de un territorio (datos de la jornada en las fases 0 y 1, de la noche en la fase 2). Durante el escrutinio, la copia de la jornada (`/1/2/0/0`) aporta también la constitución y la participación. Los locales electorales (nivel 110) responden HTTP 403, de día y de noche, también a la propia web: la web no publica resultados por local electoral. |
 | `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/0/1/{nivel}` | Resultados y resúmenes de los territorios hijos en las fases 0 y 1. |
+| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/1/1/{nivel}` | Todas las candidaturas de cada hijo por la noche (`children_detail="full"`) y los candidatos al Senado de cada circunscripción para `elecciones29n_get_elected` (España con el nivel `30`, más el nivel `70` para las provincias formadas por islas). |
 | `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{nivel}` | Mapa de ganadores, y resultados con resúmenes de los hijos durante el escrutinio (la ruta que usa la web). |
 | `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Mapa de ganadores de las circunscripciones del Senado (solo España). |
+| `/backend-difu/scope/data/getHome/{elec}` | España y sus provincias con todas las candidaturas (la petición de la portada de la web): `elecciones29n_get_party_breakdown` y `children_detail="full"` sobre las provincias de España (Congreso). |
 | `/backend-difu/scope/data/getScopesLocalMesa/{scope_id}/{elec}` | Mesas de un local electoral. *Deducido del código de la web, aún no validado en vivo* (HTTP 404 hasta que se publica). |
 | `/backend-difu/scope/data/getImagen/{mesa_code}/{elec}` | Acta de una mesa (documento en base64; se espera un PDF y también se aceptan JPEG/PNG/TIFF por su firma). Recibe el **código** de la mesa, no un `scope_id`. *Deducido del código de la web, aún no validado en vivo.* |
 
@@ -212,7 +326,13 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Candidatura de 2023 sin emparejar** (`previous_unpaired`) | Una candidatura de 2023 en unos datos que no emparejan ninguna con el 29N (Senado): solo escaños de 2023, sin constancia de que se haya retirado. Se mantiene por compatibilidad; `previous_call` es la tabla completa. |
 | **Tabla de la convocatoria anterior** (`previous_call`) | Solo Senado: todo el escrutinio de 2023 del territorio como una tabla aparte, como la muestra la web (`comparable: false`, nunca emparejada con el 29N): `candidacies` (códigos y escaños de 2023), `candidates` (votos y `elected` de 2023) y `seats_at_stake`. |
 | **Último escaño** (`last_seat`) | Pugna por el último escaño de una provincia del Congreso: la candidatura que lo obtiene (`holder`), la aspirante más cercana (`challenger`), los votos (`challenger_votes_short`) y puntos (`challenger_pct_short`) que le faltan y la valoración de ese margen que da la web (`margin_level`, a partir de `ajuste`: 0 `very_tight`, 1 `tight`, 2 `comfortable`). Está en `count.last_seat` y, una vez escrutado, en cada hijo de la noche y en cada entrada del mapa de ganadores. |
+| **Candidatura seguida** (`children_party`, `party`) | Una candidatura que se sigue en cada territorio, resuelta a su agrupación; cada territorio lleva `party_result`. En las filas resumidas (3 primeras por territorio), `null` significa que no está entre ellas, nunca cero. |
+| **Detalle de los hijos** (`children_detail`) | `summary` (el mapa de la web) o `full` (todas las candidaturas de cada hijo con su porcentaje de 2023 y la diferencia); `children_warning` se rellena cuando no pudo leerse el modo completo. |
+| **Referencia provisional de 2023** (`provisional_*`) | Las cifras de la noche electoral de 2023 (sin el voto exterior), la comparación equivalente para el escrutinio provisional de esta noche; `provisional_delta_*` las calcula este servidor. Véase [Comparación con 2023](#comparación-con-2023). |
+| **CERA** | Censo Electoral de Residentes Ausentes: electores residentes en el extranjero, cuyo voto solo incluye el escrutinio definitivo (`count.cera_note`). |
 | **Participación de 2023 de los hijos** (`previous_turnout_pct`) | La participación de 2023 con la que se compara un hijo: en los mapas de la jornada, la de la misma hora; en los de la noche, la participación final de 2023 (definitiva, con el voto exterior), junto con `previous_provisional_turnout_pct` (noche electoral de 2023) y la diferencia de la web `delta_turnout_pct`. |
+| **Senadores electos** (`elected`) | Senadores marcados como electos por el recuento actual, enumerados por `elecciones29n_get_elected`; provisionales mientras dura el escrutinio. Los nombres de los diputados nunca se publican (`names_published: false`). |
+| **Resultados de mesa** | Archivos oficiales de resultados por mesa (grupo `resultados` de `downloads` en el estado); las herramientas dan sus enlaces pero no los leen. |
 | **Cargos** (*seats at stake*) | Escaños que se eligen en una circunscripción (`seats_at_stake`). |
 | **Candidatura** (*candidacy*) | Un partido, federación o coalición que concurre, con su `code`, `acronym` (siglas), `name` y `color`. |
 | **Agrupación** (*group*) | Código que une candidaturas que concurren con nombres distintos en distintos territorios. |
