@@ -65,9 +65,28 @@ class Queue:
         return len(self.requests)
 
 
-def make_client(outcomes, **kwargs):
+class Sleeper:
+    """Injected sleep: records every requested delay without waiting."""
+
+    def __init__(self) -> None:
+        self.delays: list[float] = []
+
+    async def __call__(self, delay: float) -> None:
+        self.delays.append(delay)
+
+
+class YieldingQueue(Queue):
+    """Async handler that yields to the event loop, so concurrent requests really overlap."""
+
+    async def __call__(self, request: httpx.Request) -> httpx.Response:
+        for _ in range(5):
+            await asyncio.sleep(0)
+        return super().__call__(request)
+
+
+def make_client(outcomes, queue_class=Queue, **kwargs):
     """Builds a ResultsClient wired to a MockTransport with no retry delay."""
-    queue = Queue(outcomes)
+    queue = queue_class(outcomes)
     kwargs.setdefault("backoff_base", 0)
     client = ResultsClient(base_url=BASE, transport=httpx.MockTransport(queue), **kwargs)
     return client, queue
@@ -240,3 +259,132 @@ def test_handle_api_error_for_network_and_parsing_problems():
     assert "not valid JSON" in handle_api_error(json.JSONDecodeError("x", "doc", 0))
     assert "not JSON" in handle_api_error(UnexpectedContentError(200, "text/html", f"{BASE}/x"))
     assert "Unexpected error (KeyError)" in handle_api_error(KeyError("k"))
+
+
+# ---------------------------------------------------------------------------
+# Transport errors and Retry-After
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "error",
+    [httpx.ReadError("reset"), httpx.RemoteProtocolError("truncated"), httpx.WriteError("broken pipe")],
+)
+def test_get_retries_any_transport_error_then_succeeds(error):
+    client, queue = make_client([error, json_response({"ok": 1})])
+    assert run(client.get("/x")) == {"ok": 1}
+    assert queue.calls == 2
+
+
+def test_get_does_not_retry_programming_errors():
+    client, queue = make_client([httpx.UnsupportedProtocol("ftp")] * 3)
+    with pytest.raises(httpx.UnsupportedProtocol):
+        run(client.get("/x"))
+    assert queue.calls == 1
+
+
+def test_exhausted_transport_errors_become_an_actionable_message():
+    client, queue = make_client([httpx.ReadError("reset")] * 3)
+    with pytest.raises(httpx.ReadError) as info:
+        run(client.get("/x", retries=3))
+    assert queue.calls == 3
+    message = handle_api_error(info.value)
+    assert message.startswith("Network error")
+    assert "try again" in message
+
+
+def test_retry_after_is_honoured_and_capped():
+    sleeper = Sleeper()
+    retry_soon = httpx.Response(503, headers={"retry-after": "3", "content-type": "application/json"})
+    retry_late = httpx.Response(429, headers={"retry-after": "120", "content-type": "application/json"})
+    client, queue = make_client([retry_soon, retry_late, json_response([1])], sleep=sleeper)
+    assert run(client.get("/x")) == [1]
+    assert queue.calls == 3
+    assert sleeper.delays == [3.0, 10.0]
+
+
+def test_invalid_retry_after_falls_back_to_backoff():
+    sleeper = Sleeper()
+    bad = httpx.Response(503, headers={"retry-after": "soon", "content-type": "application/json"})
+    client, _ = make_client([bad, json_response([1])], sleep=sleeper, backoff_base=0.25)
+    assert run(client.get("/x")) == [1]
+    assert sleeper.delays == [0.25]
+
+
+# ---------------------------------------------------------------------------
+# Request coalescing and retrieval time
+# ---------------------------------------------------------------------------
+
+
+def test_concurrent_cache_misses_share_one_request():
+    client, queue = make_client([json_response({"v": 1})] * 12, queue_class=YieldingQueue)
+
+    async def scenario():
+        return await asyncio.gather(*(client.get("/x", ttl=30) for _ in range(12)))
+
+    assert run(scenario()) == [{"v": 1}] * 12
+    assert queue.calls == 1
+
+
+def test_concurrent_misses_all_receive_the_failure():
+    client, queue = make_client([html_response(404)] * 3, queue_class=YieldingQueue)
+
+    async def scenario():
+        return await asyncio.gather(*(client.get("/x", ttl=30) for _ in range(3)), return_exceptions=True)
+
+    results = run(scenario())
+    assert all(isinstance(r, httpx.HTTPStatusError) for r in results)
+    assert queue.calls == 1
+
+
+def test_cache_hits_keep_the_original_retrieval_time():
+    clock = FakeClock()
+    wall = FakeClock()
+    wall.now = 1_000.0
+    client, queue = make_client([json_response({"v": 1})], clock=clock, wall_clock=wall)
+    assert run(client.get_timed("/x", ttl=30)) == ({"v": 1}, 1_000.0)
+    clock.now = 10
+    wall.now = 1_010.0
+    assert run(client.get_timed("/x", ttl=30)) == ({"v": 1}, 1_000.0)
+    assert queue.calls == 1
+
+
+def test_uncached_requests_report_their_own_retrieval_time():
+    wall = FakeClock()
+    wall.now = 42.0
+    client, _ = make_client([json_response({"v": 1})], wall_clock=wall)
+    assert run(client.get_timed("/x")) == ({"v": 1}, 42.0)
+
+
+# ---------------------------------------------------------------------------
+# Versioned catalogs: lagging upstream copies
+# ---------------------------------------------------------------------------
+
+
+def test_lagging_catalog_is_kept_for_a_grace_period_before_checking_again():
+    clock = FakeClock()
+    client, queue = make_client([json_response({"ver": 14})] * 3, clock=clock)
+    get = lambda: run(client.get_versioned("/n", ttl=3600, version_key="ver", expected_version=15))
+    assert get()["ver"] == 14
+    assert queue.calls == 2  # cached copy, then one refetch that still has the old version
+    clock.now = 59
+    assert get()["ver"] == 14
+    assert queue.calls == 2  # inside the grace period: no refetch
+    clock.now = 61
+    assert get()["ver"] == 14
+    assert queue.calls == 3
+
+
+def test_concurrent_version_mismatches_refetch_once():
+    client, queue = make_client(
+        [json_response({"ver": 14})] + [json_response({"ver": 15})] * 5, queue_class=YieldingQueue
+    )
+    run(client.get_versioned("/n", ttl=3600, version_key="ver", expected_version=14))
+
+    async def scenario():
+        return await asyncio.gather(
+            *(client.get_versioned("/n", ttl=3600, version_key="ver", expected_version=15) for _ in range(5))
+        )
+
+    assert [r["ver"] for r in run(scenario())] == [15] * 5
+    assert queue.calls == 2
