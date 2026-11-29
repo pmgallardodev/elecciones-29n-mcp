@@ -7,6 +7,7 @@ directly, and also through the MCP SDK in-memory client.
 """
 
 import asyncio
+from datetime import datetime, timezone
 
 import httpx
 import pytest
@@ -26,6 +27,9 @@ from elecciones29n_mcp.models import (
 SPAIN = "00000000000000000000000b"
 MADRID_PROVINCE = "000000000000000000000b0e"
 CONFIG_PATH = "/backend-difu/web/getConfig"
+SCOPE_DATA = "/backend-difu/scope/data"
+# Retrieval time reported by the fake API (2026-11-29T20:30:00Z).
+FETCHED_AT = 1_795_984_200.0
 
 
 class FakeApi:
@@ -38,10 +42,13 @@ class FakeApi:
         self.overrides: dict[str, object] = {}
         self.failures: dict[str, Exception] = {}
         self.calls: list[str] = []
+        self.ttls: dict[str, float] = {}
         self.versioned: list[tuple[str, object]] = []
+        self.config_changes: dict[str, object] = {}
 
     async def get(self, path, ttl=0, retries=3):
         self.calls.append(path)
+        self.ttls[path] = ttl
         if path in self.failures:
             raise self.failures[path]
         if path in self.overrides:
@@ -51,11 +58,15 @@ class FakeApi:
         payload = read_fixture(self.routes[path])
         if path == CONFIG_PATH:
             payload["numeroDeFase"] = self.phase
+            payload.update(self.config_changes)
         return payload
 
-    async def get_versioned(self, path, ttl, version_key, expected_version):
+    async def get_timed(self, path, ttl=0, retries=3):
+        return await self.get(path, ttl, retries), FETCHED_AT
+
+    async def get_versioned_timed(self, path, ttl, version_key, expected_version):
         self.versioned.append((path, expected_version))
-        return await self.get(path, ttl)
+        return await self.get_timed(path, ttl)
 
     def scope_calls(self):
         return [c for c in self.calls if "/scope/data/" in c]
@@ -64,8 +75,8 @@ class FakeApi:
 @pytest.fixture
 def api(monkeypatch):
     fake = FakeApi()
-    monkeypatch.setattr(tools, "api_get", fake.get)
-    monkeypatch.setattr(tools, "api_get_versioned", fake.get_versioned)
+    monkeypatch.setattr(tools, "api_get_timed", fake.get_timed)
+    monkeypatch.setattr(tools, "api_get_versioned_timed", fake.get_versioned_timed)
     monkeypatch.setattr(tools, "CATALOGS", tools.CatalogCache())
     return fake
 
@@ -91,7 +102,14 @@ def test_status_reports_phase_source_and_next_step(api):
     assert "elecciones29n_search_scopes" in status.next_step
     assert status.source.official_url == f"{WEB_URL}/avances"
     assert status.source.api_endpoints == [f"{tools.BASE_URL}{CONFIG_PATH}"]
-    assert status.source.phase == 1 and status.source.fetched_at
+    assert status.source.phase == 1
+    assert status.source.fetched_at == "2026-11-29T20:30:00+00:00"
+
+
+def test_status_says_the_turnout_update_number_is_only_indicative(api):
+    status = run(tools.elecciones29n_get_status())
+    assert "latest_published" in status.next_step
+    assert "lag" in status.next_step
 
 
 @pytest.mark.parametrize(
@@ -161,7 +179,10 @@ def test_scope_results_during_turnout_phase_with_children(api):
 def test_scope_results_during_count_uses_night_data(api):
     api.phase = 2
     result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
-    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/1/0"]
+    assert api.scope_calls() == [
+        f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/1/0",
+        f"/backend-difu/scope/data/getScopeData/{SPAIN}/1/2/0/0",
+    ]
     assert result.count.seats_at_stake == 350
     assert result.count.started is False
     assert "not started" in result.next_step
@@ -170,9 +191,17 @@ def test_scope_results_during_count_uses_night_data(api):
 
 def test_scope_results_for_the_senate_include_candidates(api):
     api.phase = 2
+    day_path = f"{SCOPE_DATA}/getScopeData/{MADRID_PROVINCE}/1/2/0/0"
+    day = read_fixture("scope_day_provincia_map90")
+    day["mapa"] = None
+    api.overrides[day_path] = day
     result = run(tools.elecciones29n_get_scope_results(
         GetScopeResultsInput(scope_id=MADRID_PROVINCE, chamber="senado", data_source="def")))
-    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{MADRID_PROVINCE}/2/3/1/0"]
+    assert api.scope_calls() == [f"/backend-difu/scope/data/getScopeData/{MADRID_PROVINCE}/2/3/1/0", day_path]
+    # Turnout and constitution come from the Congreso day snapshot, not from the Senate night placeholders.
+    assert result.constitution.polling_stations_open == day["scope"]["apertura"]["mesasAbiertas"]["def"]
+    assert result.constitution.polling_stations_open > 0
+    assert result.turnout.latest_published is not None
     assert len(result.count.candidates) == 4
     assert result.data_source == "def" and result.source.chamber == "senado"
     assert result.source.official_url == f"{WEB_URL}/escrutinio/senado/3"
@@ -320,3 +349,90 @@ def test_tool_calls_return_structured_content_and_tool_errors(api):
     assert ok.structured_content["source"]["website"] == WEB_URL
     assert bad.is_error is True
     assert "elecciones29n_search_scopes" in bad.content[0].text
+
+
+# ---------------------------------------------------------------------------
+# Audit fixes: routes, day snapshot, sources and cache hints
+# ---------------------------------------------------------------------------
+
+
+def test_count_with_children_uses_the_winners_route_of_the_website(api):
+    api.phase = 2
+    result = run(tools.elecciones29n_get_scope_results(
+        GetScopeResultsInput(scope_id=SPAIN, children_level=30)))
+    assert api.scope_calls() == [
+        f"{SCOPE_DATA}/getScopeDataTopPartidosGanadores/{SPAIN}/1/2/1/1/30",
+        f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0",
+    ]
+    assert result.children_total == 4 and result.children[0].name == "A CORUÑA"
+    assert result.children[0].census_counted_pct == 0.0
+    assert result.children[0].polling_stations_counted_pct is None
+    assert result.turnout.latest_published.time == "14:00"
+    assert result.source.api_endpoints[0].endswith("/getScopeDataTopPartidosGanadores/" + SPAIN + "/1/2/1/1/30")
+
+
+def test_turnout_phase_with_children_keeps_the_day_route(api):
+    run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN, children_level=30)))
+    assert api.scope_calls() == [f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/1/30"]
+
+
+def test_count_without_day_snapshot_still_returns_the_count(api):
+    api.phase = 2
+    api.failures[f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"] = html_error(503)
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.count.seats_at_stake == 350
+    assert result.turnout is None
+    assert result.constitution.polling_stations_open == 61033  # the Congreso night copy is populated
+    assert "turnout" in result.next_step and "later" in result.next_step
+
+
+def test_auto_data_source_follows_a_definitive_config(api):
+    api.config_changes["source"] = "def"
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.data_source == "def" and result.source.data_source == "def"
+    winners = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert winners.data_source == "def"
+
+
+@pytest.mark.parametrize("interval_ms, expected", [(45000, 45.0), (1000, 5.0), (None, 30)])
+def test_scope_data_ttl_follows_the_polling_interval(api, interval_ms, expected):
+    api.config_changes["polling"] = {"isActive": True, "interval_MS": interval_ms}
+    run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert api.ttls[f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"] == expected
+
+
+def test_senate_constituencies_view_is_only_offered_on_spain(api):
+    api.phase = 2
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_winners_map(
+            GetWinnersMapInput(scope_id=MADRID_PROVINCE, chamber="senado", level="circunscripciones")))
+    assert "España" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_unavailable_child_level_is_rejected_with_the_valid_levels(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(
+            GetScopeResultsInput(scope_id=MADRID_PROVINCE, children_level=70)))
+    assert "90 (MUNICIPIO)" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_source_reports_the_retrieval_time_not_the_call_time(api):
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    expected = datetime.fromtimestamp(FETCHED_AT, timezone.utc).isoformat(timespec="seconds")
+    assert result.source.fetched_at == expected
+
+
+def test_list_results_carry_cache_hints(api):
+    async def scenario():
+        async with Client(tools.mcp) as client:
+            return (
+                await client.list_tools(),
+                await client.list_resources(),
+                await client.read_resource("elecciones29n://instructions"),
+            )
+
+    for result in run(scenario()):
+        assert result.ttl_ms and result.ttl_ms > 0
+        assert result.cache_scope == "public"

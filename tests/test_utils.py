@@ -17,6 +17,7 @@ from elecciones29n_mcp.utils import (
     build_status_fields,
     build_turnout,
     build_winners,
+    is_populated_apertura,
     normalize_text,
     official_scope_url,
     pick,
@@ -403,3 +404,11 @@ def test_ties_are_reported_instead_of_a_winner(load_fixture, congreso, parties):
     assert entry.winner_basis == "tie" and entry.winner is None
     assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 2)
     assert tally_winners([entry]) == []
+
+
+def test_night_constitution_placeholders_are_detected(load_fixture):
+    senate = load_fixture("scope_night_senado_provincia_nomap")["scope"]["apertura"]
+    congress = load_fixture("scope_night_nacional_nomap")["scope"]["apertura"]
+    assert is_populated_apertura(senate) is False
+    assert is_populated_apertura(congress) is True
+    assert is_populated_apertura(None) is False

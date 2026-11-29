@@ -470,6 +470,21 @@ def build_constitution(apertura: Any, source: str) -> Optional[ConstitutionInfo]
     )
 
 
+def is_populated_apertura(apertura: Any) -> bool:
+    """False for the placeholder 'apertura' of payloads that do not publish the constitution.
+
+    The Senado night data carries an 'apertura' with 'envio' 0 and every figure at 0.
+    """
+    if not isinstance(apertura, dict):
+        return False
+    if (to_int(apertura.get("envio")) or 0) > 0:
+        return True
+    return any(
+        _positive(_num(apertura.get(key), "pro"), _num(apertura.get(key), "def"))
+        for key in ("mesasAbiertas", "censoAbierto", "mesasSuspendidas")
+    )
+
+
 def _turnout_update(item: dict, source: str) -> TurnoutUpdate:
     votes = _num(item.get("votos"), source)
     stations_pct = _pct(item.get("porcentajeMesas"), source)

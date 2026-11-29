@@ -12,6 +12,7 @@ The server is stateless (MCP 2026-07-28): tools are chained through the
 explicit 'scope_id' values that the search returns.
 """
 
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -21,13 +22,14 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import __version__
-from .client import api_get, api_get_versioned, handle_api_error
+from .client import api_get_timed, api_get_versioned_timed, handle_api_error
 from .config import (
     BASE_URL,
     CATALOG_TTL,
     CHAMBERS,
     CONFIG_TTL,
     CURRENT_CALL,
+    NATIONAL_SCOPE_ID,
     PHASE_MOMENT,
     PREVIOUS_CALL,
     SCOPE_DATA_TTL,
@@ -63,6 +65,7 @@ from .utils import (
     build_turnout,
     build_winners,
     constituency_relation,
+    is_populated_apertura,
     official_scope_url,
     phase_label,
     tally_winners,
@@ -171,23 +174,45 @@ class CatalogCache:
 CATALOGS = CatalogCache()
 
 
+# Upstream reads of the current tool call: API path -> retrieval time (epoch seconds).
+# Each tool call runs in its own context, so concurrent calls never share it.
+_READS: ContextVar[Optional[dict[str, float]]] = ContextVar("elecciones29n_reads", default=None)
+
+
+def _begin_reads() -> None:
+    """Starts recording the upstream reads of a tool call."""
+    _READS.set({})
+
+
+def _record_read(path: str, fetched_at: float) -> None:
+    reads = _READS.get()
+    if reads is None:
+        reads = {}
+        _READS.set(reads)
+    reads[path] = min(fetched_at, reads.get(path, fetched_at))
+
+
 async def _fetch(path: str, ttl: float) -> Any:
     """GET through the shared client, turning failures into actionable tool errors."""
     try:
-        return await api_get(path, ttl=ttl)
+        payload, fetched_at = await api_get_timed(path, ttl=ttl)
     except ToolError:
         raise
     except Exception as e:
         raise ToolError(handle_api_error(e)) from e
+    _record_read(path, fetched_at)
+    return payload
 
 
 async def _fetch_versioned(path: str, version_key: str, expected_version: Any) -> Any:
     try:
-        return await api_get_versioned(path, CATALOG_TTL, version_key, expected_version)
+        payload, fetched_at = await api_get_versioned_timed(path, CATALOG_TTL, version_key, expected_version)
     except ToolError:
         raise
     except Exception as e:
         raise ToolError(handle_api_error(e)) from e
+    _record_read(path, fetched_at)
+    return payload
 
 
 async def _load_config() -> dict:
@@ -229,8 +254,15 @@ def _resolve_source(choice: str, status: dict) -> str:
     return status["active_data_source"] if choice == "auto" else choice
 
 
-def _now() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+def _iso(epoch: float) -> str:
+    return datetime.fromtimestamp(epoch, timezone.utc).isoformat(timespec="seconds")
+
+
+def _fetched_at(paths: list[str]) -> str:
+    """Oldest retrieval time of the given API paths (the call time if none was read)."""
+    reads = _READS.get() or {}
+    times = [reads[p] for p in paths if p in reads]
+    return _iso(min(times)) if times else datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _source(
@@ -249,7 +281,7 @@ def _source(
         data_source=data_source,
         phase=phase,
         phase_label=phase_label(phase) if phase is not None else None,
-        fetched_at=_now(),
+        fetched_at=_fetched_at(paths),
     )
 
 
@@ -318,7 +350,9 @@ async def elecciones29n_get_status() -> StatusOutput:
     WHAT IT RETURNS:
     - phase / phase_label: 0 constitution of polling stations, 1 voter turnout updates,
       2 vote count (scrutiny). Party votes and seats exist only in phase 2.
-    - turnout_update: number of the latest turnout update (1 = 14:00, 2 = 18:00).
+    - turnout_update: turnout update announced by the website configuration (1 = 14:00,
+      2 = 18:00). It is only indicative: it can lag behind the published data. The latest
+      turnout to report is 'turnout.latest_published' of 'elecciones29n_get_scope_results'.
     - active_data_source: 'pro' (provisional, election night) or 'def' (definitive).
     - is_open, polling_active, polling_interval_seconds: publication state of the website.
     - alert: official alert message in Spanish, if one is active. Relay it to the user.
@@ -329,6 +363,7 @@ async def elecciones29n_get_status() -> StatusOutput:
     OPERATING NOTES:
     - The figures change during election night: re-check the status before reporting a final result.
     - Then use 'elecciones29n_search_scopes' to find the territory the user asks about."""
+    _begin_reads()
     config = await _load_config()
     fields = build_status_fields(config)
     phase = fields["phase"]
@@ -341,10 +376,11 @@ async def elecciones29n_get_status() -> StatusOutput:
         )
     elif phase == 1:
         step = (
-            f"Turnout update {fields['turnout_update']} is the latest one. Find the territory with "
-            "'elecciones29n_search_scopes', then call 'elecciones29n_get_scope_results' for turnout "
-            "(with the 2023 comparison). Votes are not counted until phase 2 (polls close at 20:00): "
-            "do not report party results yet."
+            f"The website configuration announces turnout update {fields['turnout_update']}, but this "
+            "number can lag behind the published data. Find the territory with "
+            "'elecciones29n_search_scopes', then call 'elecciones29n_get_scope_results' and report the "
+            "turnout of 'turnout.latest_published' (with the 2023 comparison). Votes are not counted "
+            "until phase 2 (polls close at 20:00): do not report party results yet."
         )
     else:
         step = (
@@ -408,6 +444,7 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
     OPERATING NOTES:
     - Read 'parents' to pick the right homonym; ask the user if it is still ambiguous.
     - Never build a scope_id yourself."""
+    _begin_reads()
     config = await _load_config()
     phase = build_status_fields(config)["phase"]
     indexes = await _load_indexes(config)
@@ -500,14 +537,19 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       'seats_at_stake', 'parties' (code, acronym, name, color, votes, votes_pct, seats and the
       2023 counterpart with deltas), 'candidates' (Senado: votes and elected flag), 'previous'
       totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
-    - children / children_total / children_truncated: per-child summary (turnout or count
-      progress and leading party) when 'children_level' was given.
-    - next_step and source (cite it, including data_source and fetched_at).
+    - children / children_total / children_truncated: per-child summary when 'children_level'
+      was given: turnout, or count progress ('census_counted_pct' = share of the census counted,
+      'polling_stations_counted_pct' = share of polling stations counted, when reported) and
+      the leading party (only once the selected source has counted).
+    - next_step and source (cite it, including data_source and fetched_at = retrieval time).
 
     OPERATING NOTES:
     - Never report party results before phase 2 or while 'count.started' is false.
     - While counting, always say which percentage has been counted and that figures are provisional.
-    - Report figures exactly as returned; do not round seats or invent missing values."""
+    - Report figures exactly as returned; do not round seats or invent missing values.
+    - During the count, constitution and turnout come from the day snapshot published under the
+      Congreso (common to both chambers); the 2023 baseline is always the definitive count."""
+    _begin_reads()
     config = await _load_config()
     status = build_status_fields(config)
     phase = status["phase"]
@@ -519,10 +561,16 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         _validate_child_level(index, node, params.children_level)
 
     chamber = CHAMBERS[params.chamber]
-    # Constitution and turnout (phases 0-1) are only published under the Congreso.
-    data_chamber = CHAMBERS["congreso"] if phase in (0, 1) else chamber
-    path = scope_data_path(params.scope_id, data_chamber, PHASE_MOMENT.get(phase, 1), params.children_level)
-    payload = await _fetch(path, _scope_ttl(config))
+    ttl = _scope_ttl(config)
+    if phase in (0, 1):
+        # Constitution and turnout (day data) are only published under the Congreso.
+        path = scope_data_path(params.scope_id, CHAMBERS["congreso"], PHASE_MOMENT[phase], params.children_level)
+    elif params.children_level is not None:
+        # The website reads the night data of a scope with its children from the winners route.
+        path = winners_path(params.scope_id, chamber, params.children_level)
+    else:
+        path = scope_data_path(params.scope_id, chamber, PHASE_MOMENT[phase])
+    payload = await _fetch(path, ttl)
     scope = payload.get("scope") if isinstance(payload, dict) else None
     if not isinstance(scope, dict):
         raise ToolError(
@@ -543,8 +591,25 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         parents=[index.to_ref(p) for p in index.parents(node)],
         child_levels=[index.level_info(lvl) for lvl in index.child_levels(node)],
     )
-    constitution = build_constitution(scope.get("apertura"), source)
-    turnout = build_turnout(scope.get("avances"), source)
+    paths = [path]
+    day_unavailable = False
+    if phase in (0, 1):
+        constitution = build_constitution(scope.get("apertura"), source)
+        turnout = build_turnout(scope.get("avances"), source)
+    else:
+        # Night payloads carry no turnout ('avances' is null) and the Senado ones only
+        # placeholder zeros for the constitution: read both from the Congreso day snapshot.
+        day_path = scope_data_path(params.scope_id, CHAMBERS["congreso"], 0)
+        day_scope = await _day_snapshot(day_path, ttl)
+        if day_scope is not None:
+            paths.append(day_path)
+            constitution = build_constitution(day_scope.get("apertura"), source)
+            turnout = build_turnout(day_scope.get("avances"), source)
+        else:
+            day_unavailable = True
+            apertura = scope.get("apertura")
+            constitution = build_constitution(apertura, source) if is_populated_apertura(apertura) else None
+            turnout = build_turnout(scope.get("avances"), source)
     count = build_count(scope.get("escrutinio"), scope.get("escrutinioAnt"), source, parties, chamber.elec)
 
     children = []
@@ -597,6 +662,11 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         )
     if params.chamber == "senado" and phase in (0, 1):
         steps.append("Polling stations and turnout are common to both chambers and are published under the Congreso.")
+    if day_unavailable:
+        steps.append(
+            "The election-day turnout snapshot could not be read now: report no turnout updates and "
+            "call this tool again later for them."
+        )
 
     return ScopeResultsOutput(
         chamber=params.chamber,
@@ -614,12 +684,22 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         next_step=" ".join(steps),
         source=_source(
             _official_url(phase, params.chamber, params.scope_id, indexes),
-            [path],
+            paths,
             phase=phase,
             chamber=params.chamber,
             data_source=source,
         ),
     )
+
+
+async def _day_snapshot(day_path: str, ttl: float) -> Optional[dict]:
+    """Scope of the Congreso day data (constitution and turnout), or None if it cannot be read."""
+    try:
+        payload = await _fetch(day_path, ttl)
+    except ToolError:
+        return None
+    scope = payload.get("scope") if isinstance(payload, dict) else None
+    return scope if isinstance(scope, dict) else None
 
 
 # ---------------------------------------------------------------------------
@@ -648,7 +728,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     - params.chamber ('congreso' default | 'senado').
     - params.level (number or name, required): level of the children, one of the scope
       'child_levels' (e.g. 30 'provincia' for España). For the Senado, 'circunscripciones' returns
-      every Senate constituency (provinces and islands).
+      every Senate constituency (provinces and islands); it is only offered on España.
     - params.data_source ('auto' default | 'pro' | 'def').
     - params.limit (1-1000, default 200).
 
@@ -666,6 +746,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
       votes are counted. Never infer winners from turnout.
     - Seats in 'tally' are the seats won by each territory's winner only, not each party's total:
       use 'elecciones29n_get_scope_results' on the parent scope for national seat totals."""
+    _begin_reads()
     config = await _load_config()
     status = build_status_fields(config)
     phase = status["phase"]
@@ -680,6 +761,14 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
             raise ToolError(
                 "level='circunscripciones' is only available for the Senado. For the Congreso the "
                 "constituencies are the provinces (plus Ceuta and Melilla): use level=30 on España."
+            )
+        if to_int(node.get("l")) != 1:
+            # The official website only offers the Senate constituencies view on the national scope.
+            valid = index.child_levels(node)
+            alternative = f" For '{node.get('n')}' use one of: {_levels_text(index, valid)}." if valid else ""
+            raise ToolError(
+                "level='circunscripciones' is only offered on España (scope_id "
+                f"'{NATIONAL_SCOPE_ID}') for the Senado.{alternative}"
             )
         level_label = "CIRCUNSCRIPCIONES"
     else:
@@ -782,6 +871,7 @@ async def elecciones29n_list_parties(params: ListPartiesInput) -> ListPartiesOut
     OPERATING NOTES:
     - Candidacies that run under different names in some territories share the same 'group'.
     - This catalog does not contain votes: use 'elecciones29n_get_scope_results' for results."""
+    _begin_reads()
     config = await _load_config()
     phase = build_status_fields(config)["phase"]
     catalog = await _load_parties(config)

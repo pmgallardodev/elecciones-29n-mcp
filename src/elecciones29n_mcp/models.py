@@ -219,7 +219,12 @@ class SourceAttribution(BaseModel):
     )
     phase: Optional[int] = Field(default=None, description="Electoral phase when the data was read (0, 1 or 2).")
     phase_label: Optional[str] = Field(default=None)
-    fetched_at: str = Field(description="UTC time (ISO 8601) when the server read the data.")
+    fetched_at: str = Field(
+        description=(
+            "UTC time (ISO 8601) when the data was retrieved from the official website: the oldest "
+            "retrieval among 'api_endpoints' (cached copies keep their original retrieval time)."
+        )
+    )
 
 
 class LevelInfo(BaseModel):
@@ -267,7 +272,13 @@ class StatusOutput(BaseModel):
 
     phase: int = Field(description="0 constitution of polling stations, 1 turnout updates, 2 vote count.")
     phase_label: str
-    turnout_update: Optional[int] = Field(default=None, description="Number of the latest turnout update (numeroDeAvance).")
+    turnout_update: Optional[int] = Field(
+        default=None,
+        description=(
+            "Turnout update announced by the configuration (numeroDeAvance). Indicative only: it can lag "
+            "behind the published data; report 'turnout.latest_published' of elecciones29n_get_scope_results."
+        ),
+    )
     is_open: Optional[bool] = Field(default=None, description="Whether the website is open to the public.")
     active_data_source: DataSource = Field(description="'pro' provisional or 'def' definitive.")
     active_data_source_label: str
