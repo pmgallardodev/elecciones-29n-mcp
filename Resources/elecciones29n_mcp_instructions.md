@@ -19,22 +19,33 @@ Interior on its results website `https://resultados.29neleccionesgenerales.com`.
 
 The server is **stateless**: chain the tools by passing the `scope_id` values they return.
 
-1. **`elecciones29n_get_status`** — call it first. It tells you the current **phase**, the latest
-   turnout update, whether the provisional (`pro`) or definitive (`def`) data source is active,
-   and any official alert.
+1. **`elecciones29n_get_status`** — call it first. It tells you the current **phase**, whether the
+   provisional (`pro`) or definitive (`def`) data source is active, whether tally sheets are
+   published, and any official alert. Its `turnout_update` number is only indicative (it can lag
+   behind the data): report the turnout of `turnout.latest_published` from step 3.
 2. **`elecciones29n_search_scopes`** — find the territory the user asks about (country, region,
-   province, island, municipality, municipal district...) by name or official territory code. Pass several
-   spellings in one call (`["Madrid", "Comunidad de Madrid"]`). Use the returned `scope_id`.
+   province, island, municipality, municipal district, polling place with `level=110`...) by name
+   or official territory code. Pass several spellings in one call (`["Madrid", "Comunidad de
+   Madrid"]`). Use the returned `scope_id`.
 3. **`elecciones29n_get_scope_results`** — results for one `scope_id`: constitution of polling
    stations, turnout updates (with the 2023 comparison), and — once counting has started —
    vote totals, parties (votes, %, seats, change vs 2023) and, for the Senado, candidates.
    Use `children_level` (one of the scope's `child_levels`) to also get a compact summary of
-   every child territory.
+   every child territory. During the count, constitution and turnout come from the election-day
+   snapshot.
 4. **`elecciones29n_get_winners_map`** — the winning party (and its seats) of every child
    territory of a scope: e.g. the winner in each province of Spain. For the Senado, pass
-   `level="circunscripciones"` to get every Senate constituency.
+   `level="circunscripciones"` on España to get every Senate constituency. Read `winner_basis`:
+   `official` (marked by the website), `inferred_leader` (only leading so far), `tie` or
+   `not_started`; say which one applies.
 5. **`elecciones29n_list_parties`** — candidacies of the 29N call (name, acronym, color), useful to
    resolve acronyms or check how a party is named.
+6. **`elecciones29n_get_polling_stations`** — the polling stations (mesas) of one polling place
+   (level 110): their `code`, short `label` and whether each one has been counted.
+7. **`elecciones29n_get_tally_sheet`** — the tally sheet (acta) of one polling station, by its
+   `code`. It returns metadata and a `resource_uri`; read that resource
+   (`elecciones29n://tally-sheet/{chamber}/{mesa_code}`) to get the PDF. Only available when
+   `scrutiny_records_available` is true. Do not transcribe figures from the PDF as results.
 
 ---
 
@@ -54,6 +65,8 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 - `child_levels`: the levels that can be requested as children of that scope (`children_level`
   in `elecciones29n_get_scope_results`, `level` in `elecciones29n_get_winners_map`).
 - `is_constituency`: whether the scope is an electoral constituency (circunscripción) of that chamber.
+- Polling station `code` (e.g. `2807903650A`): municipality, district, section and letter. It is
+  not a `scope_id`; take it from `elecciones29n_get_polling_stations`.
 
 ### Phases (`phase` in the status)
 - **0 — constitution of polling stations** (morning): how many polling stations opened.
@@ -67,7 +80,9 @@ Every number exists in two versions: `pro` (provisional count on election night)
 source the website marks as active. State which one you used (it is in `source.data_source`).
 
 ### Previous election
-Comparisons refer to the previous general election (call `07-23`, 23 July 2023).
+Comparisons refer to the previous general election (call `07-23`, 23 July 2023). The 2023
+baseline is always the definitive count; the current figures and the deltas use the selected
+source.
 
 ---
 
@@ -77,7 +92,7 @@ Every result contains a `source` object. Always tell the user:
 - that the figures come from the Ministerio del Interior results website,
 - the `official_url` of the territory view,
 - the data source used (`pro` provisional / `def` definitive) and the phase,
-- the time the data was fetched (`fetched_at`) when the count is still in progress.
+- the time the data was retrieved from the website (`fetched_at`) when the count is still in progress.
 
 Every result also contains `next_step`: read it, it tells you what to do next.
 

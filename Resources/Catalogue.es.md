@@ -1,7 +1,7 @@
 # Catálogo y referencia
 
 Esta página recoge las cámaras, convocatorias, fases, orígenes de datos, niveles territoriales e
-identificadores de ejemplo que usan las cinco herramientas, junto con un breve glosario de los términos
+identificadores de ejemplo que usan las siete herramientas, junto con un breve glosario de los términos
 que aparecen en los resultados.
 
 [Inglés](Catalogue.md) · **Español**
@@ -14,6 +14,7 @@ que aparecen en los resultados.
 - [Orígenes de datos](#orígenes-de-datos)
 - [Niveles](#niveles)
 - [Identificadores de ámbito de ejemplo](#identificadores-de-ámbito-de-ejemplo)
+- [Códigos de mesa](#códigos-de-mesa)
 - [Rutas de la web oficial](#rutas-de-la-web-oficial)
 - [Endpoints de la API](#endpoints-de-la-api)
 - [Glosario](#glosario)
@@ -56,7 +57,10 @@ asistente que no informe de resultados por candidatura antes de la fase 2.
 | 1 | voter turnout updates | Avances a las 14:00 y a las 18:00 | Participación, comparada con la de 2023 a la misma hora | 0 (jornada) |
 | 2 | vote count (scrutiny) | Desde las 20:00, al cierre de las urnas | Votos, porcentajes, escaños, candidatos y ganadores | 1 (noche) |
 
-- Las fases 0 y 1 son comunes a ambas cámaras y se publican bajo el Congreso.
+- Las fases 0 y 1 son comunes a ambas cámaras y se publican bajo el Congreso. Durante el escrutinio
+  (fase 2), `elecciones29n_get_scope_results` sigue leyendo la constitución y la participación de esos
+  datos de la jornada, porque los datos de la noche no tienen participación y los del Senado solo
+  contienen ceros.
 - `turnout_update` en el estado es el número del último avance que anuncia la configuración de la web
   (`1` = 14:00, `2` = 18:00). Puede ir por detrás de los datos del territorio: el avance que debe
   comunicarse es `turnout.latest_published`.
@@ -71,7 +75,10 @@ Cada cifra existe en dos versiones. Se elige con `data_source`.
 | `pro` | Escrutinio provisional de la noche electoral. Es informativo y puede cambiar. |
 | `def` | Escrutinio definitivo, publicado días después. |
 
-El origen utilizado se devuelve siempre en `data_source` y en `source.data_source`.
+El origen utilizado se devuelve siempre en `data_source` y en `source.data_source`. Las cifras de la
+elección anterior (la referencia `07-23` de totales, participación y comparación por candidatura) son
+siempre el escrutinio definitivo, como las muestra la web oficial; las cifras actuales y sus diferencias
+usan el origen elegido.
 
 ## Niveles
 
@@ -86,15 +93,18 @@ mayúsculas).
 | 70 | ISLA | `isla`, `island` | Islas; en el Senado, la mayoría son circunscripciones. |
 | 90 | MUNICIPIO | `municipio`, `municipality`, `ayuntamiento`, `city`, `town` | |
 | 100 | DISTRITO MUNICIPAL | `distrito`, `distrito municipal`, `district` | Distritos de los municipios más grandes. |
-| 110 | LOCAL | `local`, `local electoral`, `polling place` | Locales electorales (edificios). |
-| 150 | MESA | `mesa`, `polling station` | Mesas electorales individuales: no disponibles. |
+| 110 | LOCAL | `local`, `local electoral`, `polling place` | Locales electorales (edificios): entrada de `elecciones29n_get_polling_stations`. |
+| 150 | MESA | `mesa`, `polling station` | Mesas electorales individuales: se enumeran por código con `elecciones29n_get_polling_stations`; no se buscan como ámbitos. |
 
 - `child_levels` de un ámbito enumera los niveles que pueden pedirse por debajo de él: `children_level`
   en `elecciones29n_get_scope_results` y `level` en `elecciones29n_get_winners_map`. Cualquier otro
-  nivel se rechaza con la lista de niveles válidos.
+  nivel se rechaza con la lista de niveles válidos. Como en la web oficial, un nivel anunciado por el
+  ámbito solo se conserva si su jerarquía de hijos lo contiene (la provincia de Madrid anuncia `70` y
+  `90`, pero solo tiene municipios, así que ofrece `90`).
 - Un ámbito sin `child_levels` no puede desglosarse: los territorios más pequeños se buscan
   directamente.
-- Para el Senado, `elecciones29n_get_winners_map` acepta también `circunscripciones` (`constituencies`).
+- Para el Senado, `elecciones29n_get_winners_map` acepta también `circunscripciones` (`constituencies`),
+  solo en España, como la ofrece la web oficial.
 
 ## Identificadores de ámbito de ejemplo
 
@@ -107,11 +117,29 @@ construye a mano. Los identificadores siguientes los devolvió la web en directo
 | --- | --- | --- | --- | --- |
 | España | `00000000000000000000000b` | `1` | 1 nacional | `20`, `30` |
 | Comunidad de Madrid | `0000000000000000000004c4` | `12` | 20 comunidad | `30` |
-| Madrid (provincia) | `000000000000000000000b0e` | `28` | 30 provincia | `70`, `90` (`90` para los municipios) |
+| Madrid (provincia) | `000000000000000000000b0e` | `28` | 30 provincia | `90` |
 | Madrid (municipio) | `0000000000000000002ad8b6` | `28079` | 90 municipio | ninguno |
+| C.C. Casa del Reloj-Nave de Terneras (local electoral, Madrid) | `0000000000001989a8ff0c76` | `28079036501` | 110 local | ninguno |
 
 Una búsqueda de `Madrid` devuelve los tres ámbitos de Madrid anteriores (y otros municipios cuyo nombre
 contiene *Madrid*); `level` y `parents` permiten elegir el correcto, o bien puede filtrarse con `level`.
+
+## Códigos de mesa
+
+`elecciones29n_get_polling_stations` devuelve el `code` de cada mesa de un local electoral;
+`elecciones29n_get_tally_sheet` lo recibe como `mesa_code`. El código no es un `scope_id`.
+
+| Parte | Dígitos | Ejemplo (`2807903650A`) |
+| --- | --- | --- |
+| Municipio | 5 | `28079` (Madrid) |
+| Distrito | 2 | `03` |
+| Sección | 3 | `650` |
+| Letra | 1 (`A`-`Z`) | `A` |
+
+La web muestra la etiqueta corta distrito-sección-letra (`label`, `03-650-A`). El acta en PDF de una mesa
+la sirve la plantilla de recurso `elecciones29n://tally-sheet/{chamber}/{mesa_code}` (por ejemplo,
+`elecciones29n://tally-sheet/congreso/2807903650A`), solo mientras la configuración indica
+`scrutinyRecordsAvailable` (`scrutiny_records_available` en el estado).
 
 ## Rutas de la web oficial
 
@@ -137,10 +165,12 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | `/backend-difu/web/getConfig` | Todas las herramientas (fase, origen de datos, versiones). |
 | `/backend-difu/nomenclator/getNomenclator` | Búsqueda y validación de territorios (en caché). |
 | `/backend-difu/nomenclator/getPartidosColorAgrup` | Nombres, siglas y colores de las candidaturas (en caché). |
-| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{momento}/0` | Resultados de un territorio. |
-| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{momento}/1/{nivel}` | Resultados y resúmenes de los territorios hijos. |
-| `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{nivel}` | Mapa de ganadores. |
-| `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Mapa de ganadores de las circunscripciones del Senado. |
+| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{momento}/0` | Resultados de un territorio (datos de la jornada en las fases 0 y 1, de la noche en la fase 2). Durante el escrutinio, la copia de la jornada (`/1/2/0/0`) aporta también la constitución y la participación. |
+| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/0/1/{nivel}` | Resultados y resúmenes de los territorios hijos en las fases 0 y 1. |
+| `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{nivel}` | Mapa de ganadores, y resultados con resúmenes de los hijos durante el escrutinio (la ruta que usa la web). |
+| `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Mapa de ganadores de las circunscripciones del Senado (solo España). |
+| `/backend-difu/scope/data/getScopesLocalMesa/{scope_id}/{elec}` | Mesas de un local electoral. *Deducido del código de la web, aún no validado en vivo* (HTTP 404 hasta que se publica). |
+| `/backend-difu/scope/data/getImagen/{mesa_code}/{elec}` | Acta de una mesa (PDF en base64). Recibe el **código** de la mesa, no un `scope_id`. *Deducido del código de la web, aún no validado en vivo.* |
 
 ## Glosario
 
@@ -154,7 +184,10 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Local electoral** (*polling place*) | El edificio que alberga una o varias mesas (nivel 110). |
 | **Constitución de mesas** (*constitution*) | La apertura de las mesas por la mañana (fase 0). |
 | **Avance de participación** (*turnout update*) | La participación publicada durante la jornada, a las 14:00 y a las 18:00 (fase 1). |
-| **Escrutinio** (*count*) | El recuento de votos desde las 20:00 (fase 2). `counted_pct` es el porcentaje de mesas escrutadas. |
+| **Escrutinio** (*count*) | El recuento de votos desde las 20:00 (fase 2). En `count`, `counted_pct` es el porcentaje de mesas escrutadas y `census_counted_pct` el del censo escrutado; las entradas de hijos y del mapa de ganadores indican `census_counted_pct` (y `polling_stations_counted_pct` cuando el mapa lo incluye). |
+| **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso PDF. |
+| **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (empate) o `not_started` (sin escrutar). |
+| **Candidatura retirada** (`withdrawn_previous`) | Una candidatura de 2023 sin equivalente en el 29N (la API la marca con el código `00`). |
 | **Cargos** (*seats at stake*) | Escaños que se eligen en una circunscripción (`seats_at_stake`). |
 | **Candidatura** (*candidacy*) | Un partido, federación o coalición que concurre, con su `code`, `acronym` (siglas), `name` y `color`. |
 | **Agrupación** (*group*) | Código que une candidaturas que concurren con nombres distintos en distintos territorios. |

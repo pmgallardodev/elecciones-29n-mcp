@@ -35,7 +35,7 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 | **Transporte** | `stdio` (por defecto) o Streamable HTTP |
 | **Protocolo** | Revisión MCP `2026-07-28` (sin estado); revisiones anteriores mediante el *handshake* `initialize` |
 | **Autenticación** | Ninguna, los datos son públicos |
-| **Cobertura** | Congreso y Senado: España, comunidades autónomas, provincias, islas, municipios, distritos municipales y locales electorales |
+| **Cobertura** | Congreso y Senado: España, comunidades autónomas, provincias, islas, municipios, distritos municipales, locales electorales y sus mesas (actas en PDF) |
 | **Fases** | Constitución de mesas, avances de participación (14:00 y 18:00) y escrutinio (desde las 20:00) |
 | **Idioma** | Descripciones de las herramientas en inglés; nombres de territorios y candidaturas en español, tal como los publica la web |
 | **Referencia** | Cámaras, niveles, fases e identificadores en el [catálogo](Resources/Catalogue.es.md) |
@@ -44,7 +44,7 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 
 - **Datos reales, no memoria.** Cada cifra se lee de la web oficial de resultados en el momento de la consulta.
 - **Consciente de la fase.** El servidor sabe si se publica participación o votos e indica al asistente que no informe de resultados por candidatura antes de que empiece el escrutinio.
-- **Siempre con fuente.** Cada resultado incluye un objeto `source` con el organismo que publica, la página oficial, las URL de la API consultadas, la fase, el origen de los datos (provisional o definitivo) y la hora de lectura.
+- **Siempre con fuente.** Cada resultado incluye un objeto `source` con el organismo que publica, la página oficial, las URL de la API consultadas, la fase, el origen de los datos (provisional o definitivo) y la hora en que se obtuvieron los datos.
 - **Tipado.** Cada herramienta declara un `outputSchema` y devuelve `structuredContent`, junto con una indicación `next_step` para el asistente.
 
 ## Contenido
@@ -185,19 +185,22 @@ args = ["run", "--directory", "/ruta/a/elecciones29n-mcp", "elecciones29n-mcp"]
 - "¿Cuántos escaños tiene ahora cada partido en el Congreso y qué porcentaje está escrutado?"
 - "¿Qué partido gana en cada provincia?"
 - "¿Quién ha sido elegido senador por Madrid?"
+- "¿Qué mesas tiene mi local electoral y puedo ver el acta de una de ellas?"
 - "¿Cómo aparece Compromís en los resultados y cuáles son sus siglas y su color?"
 
 ## Herramientas disponibles
 
-El servidor ofrece cinco herramientas de solo lectura. No guarda estado: las herramientas se encadenan pasando los valores `scope_id` que devuelve la búsqueda. Todas las herramientas salvo `elecciones29n_get_status` reciben un único objeto `params`.
+El servidor ofrece siete herramientas de solo lectura. No guarda estado: las herramientas se encadenan pasando los valores `scope_id` que devuelve la búsqueda (y los códigos de mesa que devuelve `elecciones29n_get_polling_stations`). Todas las herramientas salvo `elecciones29n_get_status` reciben un único objeto `params`.
 
 | Paso | Herramienta | Descripción |
 | --- | --- | --- |
-| 1 | `elecciones29n_get_status` | Estado de la publicación: fase actual (0 constitución, 1 participación, 2 escrutinio), último avance de participación, origen de datos activo (`pro` provisional o `def` definitivo), aviso oficial y versiones de los datos. No recibe argumentos. |
-| 2 | `elecciones29n_search_scopes` | Busca territorios (ámbitos) por nombre o código oficial del territorio, sin distinguir tildes, mayúsculas ni orden de las palabras. Devuelve `scope_id`, `code`, nivel, `parents` (para distinguir homónimos), `child_levels` y la página oficial. |
-| 3 | `elecciones29n_get_scope_results` | Resultados de un territorio: mesas constituidas, avances de participación comparados con 2023 y, desde la fase 2, totales de votos, candidaturas (votos, %, escaños, variación respecto a 2023) y candidatos al Senado. Opcionalmente resume cada territorio hijo de un nivel. |
-| 4 | `elecciones29n_get_winners_map` | La candidatura ganadora de cada territorio hijo de un ámbito (por ejemplo, cada provincia de España), con sus escaños y el porcentaje escrutado, más un recuento por candidatura. Solo en la fase 2. |
+| 1 | `elecciones29n_get_status` | Estado de la publicación: fase actual (0 constitución, 1 participación, 2 escrutinio), avance de participación anunciado por la configuración (orientativo), origen de datos activo (`pro` provisional o `def` definitivo), si se publican las actas, aviso oficial y versiones de los datos. No recibe argumentos. |
+| 2 | `elecciones29n_search_scopes` | Busca territorios (ámbitos) por nombre o código oficial del territorio, sin distinguir tildes, mayúsculas ni orden de las palabras. Devuelve `scope_id`, `code`, nivel, `parents` (para distinguir homónimos), `child_levels` y la página oficial. Con `level=110` localiza locales electorales. |
+| 3 | `elecciones29n_get_scope_results` | Resultados de un territorio: mesas constituidas, avances de participación comparados con 2023 y, desde la fase 2, totales de votos, candidaturas (votos, %, escaños, variación respecto a 2023) y candidatos al Senado. Opcionalmente resume cada territorio hijo de un nivel. Durante el escrutinio, la constitución y la participación proceden de los datos de la jornada. |
+| 4 | `elecciones29n_get_winners_map` | La candidatura ganadora o en cabeza de cada territorio hijo de un ámbito (por ejemplo, cada provincia de España), con sus escaños y el porcentaje del censo escrutado, más un recuento por candidatura. Cada entrada indica si es el ganador oficial, un líder calculado o un empate. Solo en la fase 2. |
 | 5 | `elecciones29n_list_parties` | Candidaturas de la convocatoria del 29N (código, siglas, nombre, color y agrupación), con filtro opcional por una palabra del nombre o de las siglas. |
+| 6 | `elecciones29n_get_polling_stations` | Mesas de un local electoral (nivel 110): código, etiqueta corta (distrito-sección-letra) y si cada una está escrutada. |
+| 7 | `elecciones29n_get_tally_sheet` | Metadatos del acta de una mesa (fechas de envío y de procesamiento, tamaño, SHA-256) y la URI del recurso que sirve el PDF. Solo cuando la web publica las actas. |
 
 Parámetros (todos dentro de `params`):
 
@@ -207,12 +210,19 @@ Parámetros (todos dentro de `params`):
 | `elecciones29n_get_scope_results` | `scope_id` (24 caracteres hexadecimales, obligatorio), `chamber`, `data_source` (`auto` por defecto \| `pro` \| `def`), `children_level` (número o nombre, opcional), `children_limit` (1–500, por defecto 60) |
 | `elecciones29n_get_winners_map` | `scope_id` (obligatorio), `level` (número o nombre, obligatorio; `circunscripciones` para todas las circunscripciones del Senado), `chamber`, `data_source`, `limit` (1–1000, por defecto 200) |
 | `elecciones29n_list_parties` | `chamber`, `query` (opcional, hasta 100 caracteres) |
+| `elecciones29n_get_polling_stations` | `scope_id` (un local electoral de nivel 110, obligatorio), `chamber`, `data_source` |
+| `elecciones29n_get_tally_sheet` | `mesa_code` (código de mesa como `2807903650A`, obligatorio), `chamber` |
 
 Los niveles se indican con un número o con un nombre en español o en inglés: `1` nacional, `20` comunidad, `30` provincia, `70` isla, `90` municipio, `100` distrito, `110` local. Véase el [catálogo](Resources/Catalogue.es.md#niveles).
 
-El servidor también publica su guía de uso como el recurso `elecciones29n://instructions` (el mismo texto que envía como instrucciones del servidor).
+El servidor también publica dos recursos:
 
-Las cinco herramientas están anotadas con `readOnlyHint`, `idempotentHint` y `openWorldHint`, y sin `destructiveHint`.
+| Recurso | Contenido |
+| --- | --- |
+| `elecciones29n://instructions` | La guía de uso (el mismo texto que envía como instrucciones del servidor), en Markdown. |
+| `elecciones29n://tally-sheet/{chamber}/{mesa_code}` | Plantilla de recurso: el acta en PDF (`application/pdf`) de una mesa. Su URI la devuelve `elecciones29n_get_tally_sheet`, que nunca incluye el archivo en su resultado. |
+
+Las siete herramientas están anotadas con `readOnlyHint`, `idempotentHint` y `openWorldHint`, y sin `destructiveHint`.
 
 ### Flujo habitual
 
@@ -234,13 +244,23 @@ sequenceDiagram
 
     Note over A,S: Paso 3 · obtener las cifras
     A->>S: elecciones29n_get_scope_results(scope_id, children_level?)
-    S->>W: getScopeData
+    S->>W: getScopeData (fase 2 con hijos: getScopeDataTopPartidosGanadores)
+    S->>W: fase 2: getScopeData de la jornada (participación)
     S-->>A: constitución, participación o escrutinio + fuente
 
     Note over A,S: Paso 4 (fase 2) · ganadores por territorio
     A->>S: elecciones29n_get_winners_map(scope_id, level=30)
     S->>W: getScopeDataTopPartidosGanadores
-    S-->>A: ganador de cada territorio hijo + recuento
+    S-->>A: ganador, líder o empate de cada territorio hijo + recuento
+
+    Note over A,S: Paso 5 (opcional) · mesas y actas
+    A->>S: elecciones29n_get_polling_stations(scope_id de un local electoral)
+    S->>W: getScopesLocalMesa
+    A->>S: elecciones29n_get_tally_sheet(mesa_code)
+    S->>W: getImagen
+    S-->>A: metadatos + URI del recurso
+    A->>S: resources/read elecciones29n://tally-sheet/...
+    S-->>A: PDF (blob)
 ```
 
 Cada resultado incluye `next_step`, una instrucción breve que indica al asistente qué debe comunicar y qué llamar a continuación (por ejemplo, que no informe de resultados por candidatura mientras no haya empezado el escrutinio).
@@ -259,8 +279,9 @@ El servidor se configura con variables de entorno. Todas son opcionales.
 
 Comportamiento integrado (no configurable):
 
-- **Caché.** Las respuestas se guardan en memoria: la configuración de la web durante 10 segundos; los resultados de cada territorio durante el intervalo de refresco de la web (hoy, 30 segundos); el árbol de territorios y el catálogo de candidaturas durante 6 horas, o hasta que la configuración anuncie una versión nueva.
-- **Reintentos.** Hasta 3 intentos con espera exponencial ante HTTP 429, 502, 503 y 504, tiempos de espera agotados y errores de conexión. Como máximo se ejecutan 8 peticiones a la vez.
+- **Caché.** Las respuestas se guardan en memoria (como máximo 256 entradas; primero se descartan las caducadas y después las menos usadas recientemente): la configuración de la web durante 10 segundos; los resultados de cada territorio durante el intervalo de refresco de la web (hoy, 30 segundos); el árbol de territorios y el catálogo de candidaturas durante 6 horas, o hasta que la configuración anuncie una versión nueva. Si un catálogo recién descargado sigue con la versión anterior (la copia de la web va por detrás de su configuración), se conserva 60 segundos antes de volver a comprobarlo. Las peticiones simultáneas de los mismos datos comparten una sola petición a la web. Las actas en PDF se conservan 5 minutos (como máximo 4).
+- **Hora de obtención.** `source.fetched_at` es la hora en que los datos se obtuvieron realmente de la web, de modo que una respuesta en caché conserva su hora original.
+- **Reintentos.** Hasta 3 intentos ante HTTP 429, 502, 503 y 504 y ante errores de transporte (tiempos de espera agotados, conexiones rechazadas, reiniciadas o truncadas), con espera exponencial o la indicada por `Retry-After` en las respuestas 429/503 (como máximo 10 segundos). Como máximo se ejecutan 8 peticiones a la vez.
 
 ## Conformidad con el protocolo MCP
 
@@ -268,7 +289,8 @@ El servidor sigue la revisión **`2026-07-28`** de la especificación MCP y se b
 
 - **Sin estado.** No se conserva estado de sesión entre peticiones; las herramientas se encadenan con valores `scope_id` explícitos, no con un flujo guardado en el servidor. Los clientes negocian con `server/discover`. Los clientes de revisiones anteriores (de `2024-11-05` a `2025-11-25`) pueden seguir conectándose mediante el *handshake* `initialize` que mantiene el SDK.
 - **Resultados tipados.** Cada herramienta devuelve un modelo Pydantic: el SDK publica su JSON Schema como `outputSchema` de la herramienta y envía el resultado como `structuredContent` (con una copia en texto JSON en `content` para los clientes que ignoran la salida estructurada).
-- **Indicaciones de caché.** `tools/list`, `resources/list` y `resources/read` incluyen `ttlMs` = 3.600.000 (una hora) y `cacheScope` = `public`, porque no cambian mientras el servidor está en marcha.
+- **Indicaciones de caché.** `tools/list`, `resources/list` y `resources/templates/list` incluyen `ttlMs` = 3.600.000 (una hora) y `cacheScope` = `public`, porque no cambian mientras el servidor está en marcha; `resources/read` incluye `ttlMs` = 300.000 (cinco minutos), porque las actas pueden reenviarse.
+- **Recursos binarios.** La plantilla de actas devuelve el PDF como `blob` con `mimeType` `application/pdf`; `elecciones29n_get_tally_sheet` añade un bloque de contenido `resource_link` junto a sus metadatos estructurados.
 - **Errores.** Los fallos de la web se convierten en errores de herramienta (`isError`) con un mensaje que indica qué hacer, nunca en errores de protocolo.
 - **Sin suscripciones.** El servidor no envía notificaciones de cambios; los clientes vuelven a llamar a `elecciones29n_get_status` para conocer si hay datos nuevos.
 
@@ -279,7 +301,7 @@ El servidor es un paquete pequeño en `src/elecciones29n_mcp/`:
 | Archivo | Función |
 | --- | --- |
 | `server.py` | Punto de entrada (`elecciones29n-mcp`) y selección del transporte. |
-| `tools.py` | La instancia del servidor MCP, el recurso de instrucciones y las cinco herramientas. |
+| `tools.py` | La instancia del servidor MCP, el recurso de instrucciones, la plantilla de recurso de actas y las siete herramientas. |
 | `client.py`, `cache.py` | Cliente HTTP de la API de resultados (reintentos, límite de concurrencia, caché sensible a versiones) y caché TTL en memoria. |
 | `models.py` | Modelos Pydantic de entrada y salida (el origen de cada `outputSchema`). |
 | `utils.py` | Búsqueda de territorios, selección de valores provisionales o definitivos y normalización de respuestas. |
@@ -297,7 +319,7 @@ uv sync
 uv run pytest
 ```
 
-Las pruebas usan copias recortadas de respuestas reales en `tests/fixtures/` y una API simulada, por lo que nunca llaman a la web.
+Las pruebas usan copias recortadas de respuestas reales en `tests/fixtures/`, respuestas sintéticas (`synthetic_*.json`, con un PDF mínimo) para los endpoints aún no publicados y una API simulada, por lo que nunca llaman a la web.
 
 Las contribuciones son bienvenidas mediante *issues* y *pull requests*, que deben incluir pruebas y actualizar la documentación cuando cambie el comportamiento.
 
@@ -312,6 +334,8 @@ Las contribuciones son bienvenidas mediante *issues* y *pull requests*, que debe
 | Tiempos de espera o `Error 5xx` en la noche electoral | La web soporta mucha carga. El servidor ya reintenta; volver a probar en unos momentos. |
 | Sin resultados por candidatura o mapa de ganadores vacío | Es lo esperado antes de la fase 2 (las urnas cierran a las 20:00) o mientras `count.started` sea `false`. |
 | `Unknown scope_id` | El identificador no pertenece a la cámara elegida o se escribió a mano. Repetir la búsqueda con el mismo `chamber`. |
+| `incomplete configuration` | La web devolvió una configuración sin fase o sin origen de datos válidos. Suele ser un fallo pasajero: reintentar en unos 10 segundos. |
+| Mesas o actas `not published yet` | La web las publica tarde (normalmente después del escrutinio), y las actas solo cuando `scrutiny_records_available` es `true` en `elecciones29n_get_status`. |
 
 ## Limitaciones
 
@@ -319,7 +343,10 @@ Las contribuciones son bienvenidas mediante *issues* y *pull requests*, que debe
 - **Senado antes del escrutinio.** Las mesas y la participación son comunes a ambas cámaras y solo se publican bajo el Congreso; los resultados del Senado empiezan en la fase 2.
 - **Provisional frente a definitivo.** Cada cifra existe como `pro` (escrutinio provisional de la noche electoral) y `def` (escrutinio definitivo, publicado días después). `data_source="auto"` usa el origen que la web marca como activo. Las cifras provisionales pueden cambiar.
 - **Número de avance.** `turnout_update` procede de la configuración de la web y puede ir por detrás de los datos del territorio; el avance que debe comunicarse es `turnout.latest_published`.
-- **No disponible.** Actas de las mesas (documentos escaneados), resultados por mesa, logotipos, geometría de los mapas y archivos de descarga.
+- **Referencias anteriores.** Las cifras de la elección anterior (totales, participación y comparación por candidatura) son siempre el escrutinio definitivo de 2023, como en la web; las cifras actuales y sus diferencias usan el origen de datos elegido.
+- **Ganadores.** Un territorio no tiene ganador hasta que el origen de datos elegido ha escrutado parte de su censo. `winner_basis` indica si el ganador es el que marca la web (`official`), un líder calculado a partir de escaños y votos (`inferred_leader`) o un empate (`tie`).
+- **Mesas y actas.** `elecciones29n_get_polling_stations` y `elecciones29n_get_tally_sheet` usan endpoints deducidos del código de la web (`getScopesLocalMesa`, `getImagen`) que aún no estaban publicados cuando se escribieron: **no están validados en vivo**. Las actas tienen un límite de 10 MB y solo se sirven como recursos PDF; sus cifras no se leen de forma automática.
+- **No disponible.** Resultados por mesa, logotipos y retratos de candidatos, geometría de los mapas, archivos de descarga y otros recursos de presentación de la web: archivos de traducción (`/assets/locales/{lng}/{ns}.json`), recursos compartidos versionados (`/shared-assets/...`: logotipos, retratos `-leader`, mapas `topojson` con sus variantes `real_{level}`), la emisión de vídeo en directo y el marcado de los avisos oficiales (el texto del aviso lo devuelve `elecciones29n_get_status`).
 - **Enlaces oficiales.** `official_url` apunta a rutas de la aplicación de página única de la web. La web responde a esas URL con HTTP 404 y la estructura de la aplicación, que después muestra la página en un navegador; las herramientas que solo comprueban el código HTTP pueden considerarlas enlaces rotos.
 - **Cliente no oficial.** La API es el backend propio de la web. No está documentada como API pública y puede cambiar o bloquear a los clientes automáticos sin previo aviso.
 - **Comparaciones.** Las cifras de la elección anterior corresponden a las elecciones generales del 23 de julio de 2023 (convocatoria `07-23`).

@@ -35,7 +35,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 | **Transport** | `stdio` (default) or Streamable HTTP |
 | **Protocol** | MCP revision `2026-07-28` (stateless); earlier revisions through the `initialize` handshake |
 | **Authentication** | None, the data is public |
-| **Coverage** | Congreso and Senado: Spain, autonomous communities, provinces, islands, municipalities, municipal districts and polling places |
+| **Coverage** | Congreso and Senado: Spain, autonomous communities, provinces, islands, municipalities, municipal districts, polling places and their polling stations (tally sheets as PDF) |
 | **Phases** | Constitution of polling stations, turnout updates (14:00 and 18:00) and vote count (from 20:00) |
 | **Language** | Tool descriptions in English; territory and party names in Spanish, as the website publishes them |
 | **Reference** | Chambers, levels, phases and identifiers in the [catalogue](Resources/Catalogue.md) |
@@ -44,7 +44,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 
 - **Real data, not memory.** Every figure is read from the official results website when the tool is called.
 - **Phase-aware.** The server knows whether turnout or votes are being published and tells the assistant not to report party results before the count starts.
-- **Always sourced.** Each result carries a `source` object with the publisher, the official page, the API URLs read, the phase, the data source (provisional or definitive) and the fetch time.
+- **Always sourced.** Each result carries a `source` object with the publisher, the official page, the API URLs read, the phase, the data source (provisional or definitive) and the time the data was retrieved.
 - **Typed.** Every tool declares an `outputSchema` and returns `structuredContent`, plus a `next_step` hint for the assistant.
 
 ## Contents
@@ -185,19 +185,22 @@ args = ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
 - "How many seats does each party have in the Congreso right now, and how much has been counted?"
 - "Which party is winning in each province?"
 - "Who was elected senator for Madrid?"
+- "Which polling stations does my polling place have, and can I see the tally sheet of one of them?"
 - "How does Compromís appear in the results, and what is its acronym and color?"
 
 ## Available tools
 
-The server exposes five read-only tools. It is stateless: the tools are chained by passing the `scope_id` values that the search returns. Every tool except `elecciones29n_get_status` takes a single `params` object.
+The server exposes seven read-only tools. It is stateless: the tools are chained by passing the `scope_id` values that the search returns (and the polling station codes that `elecciones29n_get_polling_stations` returns). Every tool except `elecciones29n_get_status` takes a single `params` object.
 
 | Step | Tool | Description |
 | --- | --- | --- |
-| 1 | `elecciones29n_get_status` | Publication status: current phase (0 constitution, 1 turnout, 2 count), latest turnout update, active data source (`pro` provisional or `def` definitive), official alert and data versions. Takes no arguments. |
-| 2 | `elecciones29n_search_scopes` | Finds territories (scopes) by name or official territory code, ignoring accents, case and word order. Returns `scope_id`, `code`, level, `parents` (to tell homonyms apart), `child_levels` and the official page. |
-| 3 | `elecciones29n_get_scope_results` | Results of one territory: polling stations constituted, turnout updates compared with 2023 and, from phase 2, vote totals, parties (votes, %, seats, change vs 2023) and Senate candidates. Optionally summarizes every child territory of one level. |
-| 4 | `elecciones29n_get_winners_map` | The winning candidacy of every child territory of a scope (for example, each province of Spain), with its seats and the percentage counted, plus a tally per candidacy. Phase 2 only. |
+| 1 | `elecciones29n_get_status` | Publication status: current phase (0 constitution, 1 turnout, 2 count), turnout update announced by the configuration (indicative), active data source (`pro` provisional or `def` definitive), whether tally sheets are published, official alert and data versions. Takes no arguments. |
+| 2 | `elecciones29n_search_scopes` | Finds territories (scopes) by name or official territory code, ignoring accents, case and word order. Returns `scope_id`, `code`, level, `parents` (to tell homonyms apart), `child_levels` and the official page. With `level=110` it finds polling places. |
+| 3 | `elecciones29n_get_scope_results` | Results of one territory: polling stations constituted, turnout updates compared with 2023 and, from phase 2, vote totals, parties (votes, %, seats, change vs 2023) and Senate candidates. Optionally summarizes every child territory of one level. During the count, constitution and turnout come from the election-day snapshot. |
+| 4 | `elecciones29n_get_winners_map` | The winning or leading candidacy of every child territory of a scope (for example, each province of Spain), with its seats and the share of the census counted, plus a tally per candidacy. Each entry says whether it is the official winner, an inferred leader or a tie. Phase 2 only. |
 | 5 | `elecciones29n_list_parties` | Candidacies of the 29N call (code, acronym, name, color and group), optionally filtered by a word of the name or acronym. |
+| 6 | `elecciones29n_get_polling_stations` | Polling stations of one polling place (level 110): code, short label (district-section-letter) and whether each one has been counted. |
+| 7 | `elecciones29n_get_tally_sheet` | Metadata of the tally sheet (*acta*) of one polling station (send and processing dates, size, SHA-256) and the URI of the resource that serves the PDF. Only when the website publishes tally sheets. |
 
 Parameters (all inside `params`):
 
@@ -207,12 +210,19 @@ Parameters (all inside `params`):
 | `elecciones29n_get_scope_results` | `scope_id` (24 hex characters, required), `chamber`, `data_source` (`auto` default \| `pro` \| `def`), `children_level` (number or name, optional), `children_limit` (1–500, default 60) |
 | `elecciones29n_get_winners_map` | `scope_id` (required), `level` (number or name, required; `circunscripciones` for every Senate constituency), `chamber`, `data_source`, `limit` (1–1000, default 200) |
 | `elecciones29n_list_parties` | `chamber`, `query` (optional, up to 100 characters) |
+| `elecciones29n_get_polling_stations` | `scope_id` (a level-110 polling place, required), `chamber`, `data_source` |
+| `elecciones29n_get_tally_sheet` | `mesa_code` (polling station code such as `2807903650A`, required), `chamber` |
 
 Levels can be given as a number or a name in Spanish or English: `1` nacional, `20` comunidad, `30` provincia, `70` isla, `90` municipio, `100` distrito, `110` local. See the [catalogue](Resources/Catalogue.md#levels).
 
-The server also publishes its usage guide as the resource `elecciones29n://instructions` (the same text it sends as server instructions).
+The server also publishes two resources:
 
-All five tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
+| Resource | Content |
+| --- | --- |
+| `elecciones29n://instructions` | The usage guide (the same text it sends as server instructions), Markdown. |
+| `elecciones29n://tally-sheet/{chamber}/{mesa_code}` | Resource template: the tally sheet PDF (`application/pdf`) of one polling station. Its URI is returned by `elecciones29n_get_tally_sheet`, which never puts the file itself in its result. |
+
+All seven tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
 
 ### Typical flow
 
@@ -234,13 +244,23 @@ sequenceDiagram
 
     Note over A,S: Step 3 · get the figures
     A->>S: elecciones29n_get_scope_results(scope_id, children_level?)
-    S->>W: getScopeData
+    S->>W: getScopeData (phase 2 with children: getScopeDataTopPartidosGanadores)
+    S->>W: phase 2: getScopeData day snapshot (turnout)
     S-->>A: constitution, turnout or count + source
 
     Note over A,S: Step 4 (phase 2) · winners by territory
     A->>S: elecciones29n_get_winners_map(scope_id, level=30)
     S->>W: getScopeDataTopPartidosGanadores
-    S-->>A: winner of each child territory + tally
+    S-->>A: winner, leader or tie of each child territory + tally
+
+    Note over A,S: Step 5 (optional) · polling stations and tally sheets
+    A->>S: elecciones29n_get_polling_stations(scope_id of a polling place)
+    S->>W: getScopesLocalMesa
+    A->>S: elecciones29n_get_tally_sheet(mesa_code)
+    S->>W: getImagen
+    S-->>A: metadata + resource URI
+    A->>S: resources/read elecciones29n://tally-sheet/...
+    S-->>A: PDF blob
 ```
 
 Every result includes `next_step`, a short instruction that tells the assistant what to report and what to call next (for example, not to report party results while the count has not started).
@@ -259,8 +279,9 @@ The server is configured with environment variables. All of them are optional.
 
 Built-in behaviour (not configurable):
 
-- **Caching.** Responses are cached in memory: the website configuration for 10 seconds; territory results for the website polling interval (30 seconds today); the territory tree and the candidacies catalogue for 6 hours, or until the configuration announces a new version.
-- **Retries.** Up to 3 attempts with exponential backoff on HTTP 429, 502, 503 and 504, timeouts and connection errors. At most 8 requests run at the same time.
+- **Caching.** Responses are cached in memory (at most 256 entries; expired entries are dropped first, then the least recently used): the website configuration for 10 seconds; territory results for the website polling interval (30 seconds today); the territory tree and the candidacies catalogue for 6 hours, or until the configuration announces a new version. If a refreshed catalogue still carries the old version (the website copy lags behind its configuration), it is kept for 60 seconds before checking again. Concurrent requests for the same data share one upstream request. Tally sheet PDFs are kept for 5 minutes (at most 4).
+- **Retrieval time.** `source.fetched_at` is the time the data was actually retrieved from the website, so a cached answer keeps its original time.
+- **Retries.** Up to 3 attempts on HTTP 429, 502, 503 and 504 and on transport errors (timeouts, refused, reset or truncated connections), with exponential backoff or the `Retry-After` delay of 429/503 answers (at most 10 seconds). At most 8 requests run at the same time.
 
 ## MCP protocol compliance
 
@@ -268,7 +289,8 @@ The server targets MCP specification revision **`2026-07-28`** and is built on t
 
 - **Stateless.** No session state is kept between requests; tools are chained through explicit `scope_id` values, not through a server-side flow. Clients negotiate with `server/discover`. Clients on earlier revisions (`2024-11-05` to `2025-11-25`) can still connect through the `initialize` handshake that the SDK keeps.
 - **Typed results.** Every tool returns a Pydantic model: the SDK publishes its JSON Schema as the tool `outputSchema` and sends the result as `structuredContent` (with a JSON text copy in `content` for clients that ignore structured output).
-- **Cache hints.** `tools/list`, `resources/list` and `resources/read` carry `ttlMs` = 3,600,000 (one hour) and `cacheScope` = `public`, because they do not change while the server runs.
+- **Cache hints.** `tools/list`, `resources/list` and `resources/templates/list` carry `ttlMs` = 3,600,000 (one hour) and `cacheScope` = `public`, because they do not change while the server runs; `resources/read` carries `ttlMs` = 300,000 (five minutes), because tally sheets can be resent.
+- **Binary resources.** The tally sheet template returns the PDF as a `blob` with `mimeType` `application/pdf`; `elecciones29n_get_tally_sheet` adds a `resource_link` content block next to its structured metadata.
 - **Errors.** Upstream failures become tool errors (`isError`) with an actionable message, never protocol errors.
 - **No subscriptions.** The server sends no change notifications; clients call `elecciones29n_get_status` again to learn about new data.
 
@@ -279,7 +301,7 @@ The server is a small package under `src/elecciones29n_mcp/`:
 | File | Role |
 | --- | --- |
 | `server.py` | Entry point (`elecciones29n-mcp`) and transport selection. |
-| `tools.py` | The MCP server instance, the instructions resource and the five tools. |
+| `tools.py` | The MCP server instance, the instructions resource, the tally sheet resource template and the seven tools. |
 | `client.py`, `cache.py` | HTTP client for the results API (retries, concurrency limit, version-aware cache) and in-memory TTL cache. |
 | `models.py` | Pydantic input and output models (the source of every `outputSchema`). |
 | `utils.py` | Territory search, provisional/definitive value selection and payload normalization. |
@@ -297,7 +319,7 @@ uv sync
 uv run pytest
 ```
 
-The tests use trimmed copies of real responses in `tests/fixtures/` and a fake API, so they never call the website.
+The tests use trimmed copies of real responses in `tests/fixtures/`, synthetic payloads (`synthetic_*.json`, including a tiny PDF) for the endpoints not published yet, and a fake API, so they never call the website.
 
 Contributions are welcome through issues and pull requests. Please include tests and update the documentation when behaviour changes.
 
@@ -312,6 +334,8 @@ Contributions are welcome through issues and pull requests. Please include tests
 | Timeouts or `Error 5xx` on election night | The website is under heavy load. The server already retries; try again in a moment. |
 | No party results or empty winners map | Expected before phase 2 (polls close at 20:00) or while `count.started` is `false`. |
 | `Unknown scope_id` | The identifier does not belong to the chosen chamber, or was typed by hand. Search again with the same `chamber`. |
+| `incomplete configuration` | The website returned a configuration without a valid phase or data source. It is usually a transient glitch: try again in about 10 seconds. |
+| Polling stations or tally sheets `not published yet` | The website publishes them late (usually after the count), and tally sheets only when `scrutiny_records_available` is `true` in `elecciones29n_get_status`. |
 
 ## Limitations
 
@@ -319,7 +343,10 @@ Contributions are welcome through issues and pull requests. Please include tests
 - **Senado before the count.** Polling stations and turnout are common to both chambers and are published only under the Congreso; Senado results start in phase 2.
 - **Provisional vs definitive.** Every figure exists as `pro` (provisional count on election night) and `def` (definitive count, published days later). `data_source="auto"` uses the source the website marks as active. Provisional figures can change.
 - **Turnout update number.** `turnout_update` comes from the website configuration and can lag behind the territory data; `turnout.latest_published` is the update to report.
-- **Not exposed.** Polling-station tally sheets (scanned records), polling-station level results, logos, map geometry and downloadable files.
+- **Baselines.** Previous-election figures (totals, turnout and party comparisons) are always the definitive 2023 count, as on the website; current figures and their deltas use the selected data source.
+- **Winners.** A territory has no winner until the selected data source has counted part of its census. `winner_basis` says whether the winner is the one marked by the website (`official`), a leader computed from seats and votes (`inferred_leader`) or a `tie`.
+- **Polling stations and tally sheets.** `elecciones29n_get_polling_stations` and `elecciones29n_get_tally_sheet` use endpoints inferred from the website code (`getScopesLocalMesa`, `getImagen`) that were not published yet when they were written: they are **not validated live**. Tally sheets are capped at 10 MB and served only as PDF resources; their figures are not machine-read.
+- **Not exposed.** Polling-station level results, logos and candidate portraits, map geometry, downloadable files, and other presentation-only assets of the website: translation files (`/assets/locales/{lng}/{ns}.json`), versioned shared assets (`/shared-assets/...`: logos, `-leader` portraits, `topojson` maps including `real_{level}` variants), the live video stream and the markup of official alerts (the alert text is returned by `elecciones29n_get_status`).
 - **Official links.** `official_url` points to routes of the website's single-page app. The website answers those URLs with HTTP 404 and the app shell, which then renders the page in a browser; tools that only check the HTTP status may report them as broken.
 - **Unofficial client.** The API is the website's own backend. It is not documented as a public API and can change or block automated clients without notice.
 - **Comparisons.** Previous-election figures refer to the general election of 23 July 2023 (call `07-23`).
