@@ -346,10 +346,41 @@ def _source(
 
 
 def _official_url(phase: int, chamber: str, scope_id: Optional[str], indexes: dict[str, NomenclatorIndex]) -> str:
-    """Official website page of a scope (phases 0-1 are published under the Congreso)."""
+    """Official website page of a scope (phases 0-1 are published under the Congreso).
+
+    The website has no page per polling place (level 110): their page is the one of the
+    municipality that holds them.
+    """
     route_chamber = "congreso" if phase in (0, 1) else chamber
-    index = indexes[route_chamber].index_of(scope_id) if scope_id else None
+    route_index = indexes[route_chamber]
+    node = route_index.get(scope_id) if scope_id else None
+    if node is not None and to_int(node.get("l")) == LOCAL_LEVEL:
+        municipality = _municipality_of(route_index, node)
+        scope_id = str(municipality["c"]) if municipality is not None else None
+    index = route_index.index_of(scope_id) if scope_id else None
     return official_scope_url(WEB_URL, phase, CHAMBERS[route_chamber].slug, index)
+
+
+def _municipality_of(index: NomenclatorIndex, node: dict) -> Optional[dict]:
+    """Municipality (level 90) that holds a scope, or None."""
+    return next((p for p in index.parents(node) if to_int(p.get("l")) == MUNICIPALITY_LEVEL), None)
+
+
+def _local_results_unpublished(index: NomenclatorIndex, node: dict) -> ToolError:
+    """Error for the results of a polling place, which the website does not publish (HTTP 403)."""
+    municipality = _municipality_of(index, node)
+    where = (
+        f"'elecciones29n_get_scope_results' with the scope_id of its municipality '{municipality.get('n')}' "
+        f"({municipality.get('c')})"
+        if municipality is not None
+        else "'elecciones29n_get_scope_results' with the scope_id of its municipality (see 'parents')"
+    )
+    return ToolError(
+        f"The official website does not publish results per polling place: its API answers 403 for "
+        f"'{node.get('n')}' (level 110), even to the website itself, so changing the User-Agent does not "
+        f"help. Call 'elecciones29n_get_polling_stations' for its polling stations and "
+        f"'elecciones29n_get_tally_sheet' for their tally sheets, and {where} for results."
+    )
 
 
 def _is_not_published(error: Optional[BaseException]) -> bool:
@@ -537,6 +568,7 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
     OPERATING NOTES:
     - Read 'parents' to pick the right homonym; ask the user if it is still ambiguous.
     - Polling places (level 110 'local') feed 'elecciones29n_get_polling_stations'.
+      The website publishes no results and no page per polling place ('official_url' is null).
     - Never build a scope_id yourself."""
     _begin_reads()
     config = await _load_config()
@@ -567,7 +599,11 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
             is_constituency=index.is_constituency(node),
             constituency_relation=constituency_relation(node.get("ic")),
             matched_queries=matched,
-            official_url=_official_url(phase, params.chamber, str(node["c"]), indexes),
+            official_url=(
+                None
+                if to_int(node.get("l")) == LOCAL_LEVEL
+                else _official_url(phase, params.chamber, str(node["c"]), indexes)
+            ),
         )
         for node, matched in results
     ]
@@ -724,7 +760,13 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         # Constitution and turnout (day data) are only published under the Congreso.
         path = scope_data_path(params.scope_id, CHAMBERS["congreso"], PHASE_MOMENT[phase], params.children_level)
     if payload is None:
-        payload = await _fetch(path, ttl)
+        try:
+            payload = await _fetch(path, ttl)
+        except ToolError as e:
+            forbidden = isinstance(e.__cause__, httpx.HTTPStatusError) and e.__cause__.response.status_code == 403
+            if forbidden and to_int(node.get("l")) == LOCAL_LEVEL:
+                raise _local_results_unpublished(index, node) from e
+            raise
     scope = payload.get("scope") if isinstance(payload, dict) else None
     if not isinstance(scope, dict):
         raise ToolError(
@@ -1106,6 +1148,7 @@ async def elecciones29n_list_parties(params: ListPartiesInput) -> ListPartiesOut
 
 # Level of the polling places (locales) in the nomenclator.
 LOCAL_LEVEL = 110
+MUNICIPALITY_LEVEL = 90
 
 
 @mcp.tool(

@@ -261,7 +261,12 @@ class SourceAttribution(BaseModel):
     publisher: str = Field(default="Ministerio del Interior (Gobierno de España)")
     election: str = Field(default="Elecciones Generales 29 de noviembre de 2026")
     website: str = Field(description="Official results website.")
-    official_url: str = Field(description="Page of the official website that shows this information.")
+    official_url: str = Field(
+        description=(
+            "Page of the official website that shows this information. For a polling place it is the page "
+            "of its municipality: the website has no page per polling place."
+        )
+    )
     api_endpoints: list[str] = Field(default_factory=list, description="API URLs read to build this result.")
     chamber: Optional[ChamberName] = Field(default=None)
     call: str = Field(default="11-26", description="Election call code (MM-YY).")
@@ -374,7 +379,10 @@ class ScopeMatch(BaseModel):
         description="'constituency', 'above' (contains constituencies), 'below' (inside one) or 'unrelated'."
     )
     matched_queries: list[str] = Field(default_factory=list)
-    official_url: str
+    official_url: Optional[str] = Field(
+        default=None,
+        description="Page of the official website for this scope; None for polling places (the website has none).",
+    )
 
 
 class SearchScopesOutput(BaseModel):

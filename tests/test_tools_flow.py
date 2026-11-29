@@ -898,3 +898,40 @@ def test_unknown_parent_scope_is_an_error(api):
     with pytest.raises(ToolError) as info:
         run(tools.elecciones29n_search_scopes(SearchScopesInput(parent_scope_id="0" * 24)))
     assert "parent_scope_id" in str(info.value)
+
+
+# ---------------------------------------------------------------------------
+# Polling places (level 110): no per-place results or page on the website
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("phase", [1, 2])
+def test_polling_place_results_403_explains_the_website_does_not_publish_them(api, phase):
+    # Live on 2026-11-29: getScopeData of a polling place answers 403 (day and night), also to
+    # the website's own browser, so the User-Agent hint would be a false lead.
+    api.phase = phase
+    for moment in (0, 1):
+        api.failures[f"{SCOPE_DATA}/getScopeData/{CASA_DEL_RELOJ}/1/2/{moment}/0"] = html_error(403)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=CASA_DEL_RELOJ)))
+    message = str(info.value)
+    assert "does not publish results per polling place" in message
+    assert "elecciones29n_get_polling_stations" in message and "MADRID" in message
+    assert "USER_AGENT" not in message
+
+
+def test_other_levels_keep_the_user_agent_hint_on_403(api):
+    api.phase = 2
+    api.failures[NIGHT_SPAIN] = html_error(403)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert "ELECCIONES29N_USER_AGENT" in str(info.value)
+
+
+def test_polling_places_have_no_official_page(api):
+    result = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["Casa del Reloj"], level="local")))
+    assert result.scopes[0].official_url is None
+    api.overrides[LOCAL_MESAS] = read_fixture("synthetic_local_mesas")
+    stations = run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    # The source page is the municipality's (index 5 in the fixture nomenclator), not the polling place's.
+    assert stations.source.official_url == f"{WEB_URL}/avances/5"
