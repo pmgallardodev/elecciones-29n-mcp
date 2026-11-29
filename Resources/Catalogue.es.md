@@ -35,6 +35,9 @@ La cámara se indica con `chamber`. El valor por defecto es `congreso`.
   `level="circunscripciones"` sobre España devuelve todas las circunscripciones del Senado.
 - Los resultados del Senado incluyen además a cada candidato, con `elected=true` para los senadores
   elegidos.
+- En el Senado se vota a cada candidato (`count.votes_per_candidate: true`): la web da a cada
+  candidatura escaños y 0 votos, así que las herramientas devuelven sus `votes` y `votes_pct` (y las
+  diferencias de votos) como `null` y conservan los escaños; los votos están en `count.candidates`.
 - El árbol de territorios contiene también una elección interna `TOTAL` (`elec` 99); las herramientas
   no la exponen.
 

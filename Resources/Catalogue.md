@@ -33,6 +33,9 @@ Pass the chamber as `chamber`. The default is `congreso`.
 - In the Senado, the islands are constituencies. `elecciones29n_get_winners_map` with
   `level="circunscripciones"` on España returns every Senate constituency.
 - Senate results also list the individual candidates, with `elected=true` for the elected senators.
+- Senate votes are cast per candidate (`count.votes_per_candidate: true`): the website gives each
+  candidacy seats and 0 votes, so the tools return its `votes` and `votes_pct` (and vote deltas) as
+  `null` and keep the seats; the votes are in `count.candidates`.
 - The territory tree also contains an internal `TOTAL` election (`elec` 99); the tools do not expose it.
 
 ## Election calls

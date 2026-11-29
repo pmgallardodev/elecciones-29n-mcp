@@ -640,3 +640,70 @@ def test_congreso_pairing_still_lists_withdrawn_candidacies(load_fixture, partie
     count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
     assert count.previous_unpaired == []
     assert len(count.withdrawn_previous) == 3
+
+
+# ---------------------------------------------------------------------------
+# Senate: votes are cast per candidate (live samples of 2026-11-29)
+# ---------------------------------------------------------------------------
+
+
+def test_senate_party_rows_report_seats_without_votes(load_fixture, parties):
+    # Madrid Senado: the payload marks flagVotaCandidato and every party row reads 0 votes while
+    # the PP holds 3 seats. Votes belong to the candidates, so party votes are unknown, not 0.
+    scope = load_fixture("scope_count_senado_provincia_nomap")["scope"]
+    assert scope["flagVotaCandidato"] is True
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3,
+                        candidate_vote_flag=scope["flagVotaCandidato"])
+    assert count.started is True and count.votes_per_candidate is True
+    assert [(p.code, p.seats, p.votes, p.votes_pct) for p in count.parties[:2]] == [
+        ("7", 3, None, None),
+        ("146", 1, None, None),
+    ]
+    assert count.candidates[0].votes == 4170
+    # The 2023 rows of the payload also carry seats only.
+    assert [(p.code, p.seats, p.votes, p.votes_pct) for p in count.previous_unpaired] == [
+        ("5", 3, None, None),
+        ("2", 1, None, None),
+        ("15", 0, None, None),
+    ]
+
+
+def test_senate_baseline_rows_keep_seat_deltas_but_no_vote_deltas(load_fixture, parties):
+    scope = load_fixture("scope_count_senado_provincia_nomap")["scope"]
+    pp = scope["escrutinio"]["partidos"][0]
+    pp["partidosEnfrentamiento"] = [
+        {"codigo": "5", "convocatoria": "07-23", "cargos": {"pro": 3, "def": 3}, "votos": {"pro": 0, "def": 0},
+         "porcentaje": {"pro": 0.0, "def": 0.0},
+         "delta": {"votos": {"pro": 0, "def": 0}, "votosPorc": {"pro": 0.0, "def": 0.0},
+                   "cargos": {"pro": 0, "def": 0}}}
+    ]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3,
+                        candidate_vote_flag=True)
+    previous = count.parties[0].previous
+    assert (previous.seats, previous.delta_seats) == (3, 0)
+    assert (previous.votes, previous.votes_pct, previous.delta_votes, previous.delta_votes_pct) == (None,) * 4
+
+
+def test_senate_national_rows_have_no_party_votes_although_the_flag_is_false(load_fixture, parties):
+    # The live España Senado payload carries flagVotaCandidato false, yet every party row reads
+    # 0 votes (PP 101 seats here): the Senate never publishes party votes.
+    scope = load_fixture("scope_count_senado_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3,
+                        candidate_vote_flag=False)
+    assert count.votes_per_candidate is True
+    assert [(p.code, p.seats, p.votes) for p in count.parties] == [
+        ("7", 101, None), ("84", 66, None), ("62", 16, None)
+    ]
+    congreso = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    congreso_count = build_count(congreso["escrutinio"], congreso.get("escrutinioAnt"), "pro", parties, elec=2)
+    assert congreso_count.votes_per_candidate is False
+    assert congreso_count.parties[0].votes > 0
+
+
+def test_senate_winners_carry_seats_without_votes(load_fixture, senado, parties):
+    mapa = load_fixture("scope_count_senado_circuns_ties")["mapa"]
+    _, coruna = build_winners(mapa, "pro", parties, 3, senado)
+    winner = coruna.winner
+    assert (winner.code, winner.seats, winner.votes, winner.votes_pct) == ("7", 3, None, None)
+    children = build_children(mapa, "pro", parties, 3, senado)
+    assert children[1].leading_party.votes is None and children[1].leading_party.seats == 3

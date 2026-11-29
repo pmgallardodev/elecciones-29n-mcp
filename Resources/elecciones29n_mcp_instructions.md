@@ -32,6 +32,9 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 3. **`elecciones29n_get_scope_results`** — results for one `scope_id`: constitution of polling
    stations, turnout updates (with the 2023 comparison), and — once counting has started —
    vote totals, parties (votes, %, seats, change vs 2023) and, for the Senado, candidates.
+   Senado votes are cast per candidate (`count.votes_per_candidate: true`): its `count.parties`
+   carry seats only (votes, percentages and vote deltas are `null`, never 0), so report votes from
+   `count.candidates`; Senado winners and children leaders also carry seats without votes.
    Give `count.census_counted_pct` (share of the census counted, the website "Totalizado") as the
    headline percentage counted; `count.counted_pct` (share of polling stations) is secondary.
    In Congreso provinces `count.last_seat` gives the duel for the last seat: `holder`, the closest
@@ -65,6 +68,7 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 ### Chambers
 - `congreso` (default): 350 deputies elected by province (plus Ceuta and Melilla).
 - `senado`: senators elected by province or island; results include individual candidates.
+  Votes are cast per candidate: candidacies have seats, candidates have votes.
 
 ### Scope identifiers
 - `scope_id`: 24-character hexadecimal identifier used by the API (España is

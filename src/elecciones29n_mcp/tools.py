@@ -693,6 +693,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       'seats_at_stake', 'parties' (code, acronym, name, color, votes, votes_pct, seats and the
       2023 counterpart with deltas), 'candidates' (Senado: votes and elected flag), 'previous'
       totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
+      Senado votes are cast per candidate ('votes_per_candidate' true): its 'parties' carry seats
+      only (votes, votes_pct and vote deltas null, never 0) and the votes are in 'candidates'.
       'withdrawn_previous': 2023 candidacies that do not run again (Congreso). The Senado payloads pair
       no candidacy with 2023, so its 2023 candidacies come in 'previous_unpaired' (no deltas): do not
       call them withdrawn nor match them by name.
@@ -752,7 +754,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         if isinstance(probed_scope, dict):
             parties = await _load_parties(config)
             probed_count = build_count(
-                probed_scope.get("escrutinio"), probed_scope.get("escrutinioAnt"), source, parties, chamber.elec
+                probed_scope.get("escrutinio"), probed_scope.get("escrutinioAnt"), source, parties, chamber.elec,
+                probed_scope.get("flagVotaCandidato"),
             )
             shown = probed_scope.get("showEscrutinio") is not False
             if probed_count is not None and probed_count.started and shown:
@@ -812,7 +815,10 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             apertura = scope.get("apertura")
             constitution = build_constitution(apertura, source) if is_populated_apertura(apertura) else None
             turnout = build_turnout(scope.get("avances"), source)
-    count = build_count(scope.get("escrutinio"), scope.get("escrutinioAnt"), source, parties, chamber.elec)
+    count = build_count(
+        scope.get("escrutinio"), scope.get("escrutinioAnt"), source, parties, chamber.elec,
+        scope.get("flagVotaCandidato"),
+    )
 
     children = []
     children_total = None
@@ -869,10 +875,17 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             )
         else:
             progress = f"{count.counted_pct}% of polling stations counted."
-        steps.append(
-            f"{progress} Report votes, percentages and seats from 'count.parties' as "
-            f"{DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
-        )
+        if count.votes_per_candidate:
+            steps.append(
+                f"{progress} Senate votes are cast per candidate: report seats from 'count.parties' (their "
+                "votes are null, not zero) and votes from 'count.candidates', as "
+                f"{DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
+            )
+        else:
+            steps.append(
+                f"{progress} Report votes, percentages and seats from 'count.parties' as "
+                f"{DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
+            )
         if count.candidates:
             steps.append("'count.candidates' lists Senate candidates; elected=true marks the elected senators.")
     if params.children_level is not None:
@@ -968,7 +981,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
       the website marks a tie by seats (placeholder winner '0', 'numParEmpatadosCargos' >= 2) or the
       two best rows are equal, 'no_party_data' when counting started without candidacy rows, or
       'not_started'), 'winner' (code, acronym, name, color, votes, votes_pct, seats; null while
-      not started or tied), 'official_winner', 'inferred_leader', 'winner_seats',
+      not started or tied; for the Senado votes and votes_pct are null, as its votes are cast per
+      candidate), 'official_winner', 'inferred_leader', 'winner_seats',
       'seats_at_stake', 'census_counted_pct', 'turnout_pct' and the reported ties.
     - tally: territories won and seats per candidacy, most territories first (ties excluded).
     - count_started, total, truncated, next_step and source.

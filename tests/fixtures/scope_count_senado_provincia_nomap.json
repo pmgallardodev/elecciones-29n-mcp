@@ -1,0 +1,1015 @@
+{
+  "scope": {
+    "codigo": "28",
+    "escrutinio": {
+      "envio": 42,
+      "fecha": {
+        "pro": "2026-11-29T21:13:24.007+00:00",
+        "def": "2026-11-29T21:13:24.007+00:00"
+      },
+      "censoNocheEscrutado": {
+        "pro": 12577,
+        "def": 12577
+      },
+      "mesasEscrutadas": {
+        "pro": 36,
+        "def": 36
+      },
+      "votosValidos": {
+        "pro": 9319,
+        "def": 9319
+      },
+      "votosBlancos": {
+        "pro": 158,
+        "def": 158
+      },
+      "votosNulos": {
+        "pro": 152,
+        "def": 152
+      },
+      "votosPartidos": {
+        "pro": 9161,
+        "def": 9161
+      },
+      "votosTotales": {
+        "pro": 9471,
+        "def": 9471
+      },
+      "abstencion": {
+        "pro": 3106,
+        "def": 3106
+      },
+      "porcMesasEscrutadas": {
+        "pro": 0.47,
+        "def": 0.47
+      },
+      "porcCensoNocheEscrutado": {
+        "pro": 0.24,
+        "def": 0.24
+      },
+      "porcVotosBlancos": {
+        "pro": 1.69,
+        "def": 1.69
+      },
+      "porcVotosPartidos": {
+        "pro": 98.3,
+        "def": 98.3
+      },
+      "porcVotosNulos": {
+        "pro": 1.6,
+        "def": 1.6
+      },
+      "porcVotosValidos": {
+        "pro": 98.39,
+        "def": 98.39
+      },
+      "porcAbstencion": {
+        "pro": 24.69,
+        "def": 24.69
+      },
+      "participacion": {
+        "pro": 75.3,
+        "def": 75.3
+      },
+      "partidos": [
+        {
+          "codigo": "7",
+          "cargos": {
+            "pro": 3,
+            "def": 3
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 1,
+          "candidatos": [
+            {
+              "apellido1": "Sanz",
+              "apellido2": "Otero",
+              "partido": null,
+              "cargo": true,
+              "nombre": "María Inmaculada",
+              "votos": {
+                "pro": 4107,
+                "def": 4107
+              },
+              "orden": 2,
+              "porcentaje": {
+                "pro": 44.07,
+                "def": 44.07
+              },
+              "codigo": "00300071002"
+            },
+            {
+              "apellido1": "García",
+              "apellido2": "Adanero",
+              "partido": null,
+              "cargo": true,
+              "nombre": "Carlos",
+              "votos": {
+                "pro": 3947,
+                "def": 3947
+              },
+              "orden": 3,
+              "porcentaje": {
+                "pro": 42.35,
+                "def": 42.35
+              },
+              "codigo": "00300071003"
+            },
+            {
+              "apellido1": "Rollán",
+              "apellido2": "Ojeda",
+              "partido": null,
+              "cargo": true,
+              "nombre": "Pedro",
+              "votos": {
+                "pro": 4170,
+                "def": 4170
+              },
+              "orden": 1,
+              "porcentaje": {
+                "pro": 44.74,
+                "def": 44.74
+              },
+              "codigo": "00300071001"
+            }
+          ],
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "146",
+          "cargos": {
+            "pro": 1,
+            "def": 1
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 2,
+          "candidatos": [
+            {
+              "apellido1": "García",
+              "apellido2": "Sánchez",
+              "partido": null,
+              "cargo": null,
+              "nombre": "José Luis",
+              "votos": {
+                "pro": 2986,
+                "def": 2986
+              },
+              "orden": 3,
+              "porcentaje": {
+                "pro": 32.04,
+                "def": 32.04
+              },
+              "codigo": "00301461003"
+            },
+            {
+              "apellido1": "Acín",
+              "apellido2": "Carrera",
+              "partido": null,
+              "cargo": null,
+              "nombre": "María",
+              "votos": {
+                "pro": 3051,
+                "def": 3051
+              },
+              "orden": 2,
+              "porcentaje": {
+                "pro": 32.73,
+                "def": 32.73
+              },
+              "codigo": "00301461002"
+            },
+            {
+              "apellido1": "Hernando",
+              "apellido2": "Vera",
+              "partido": null,
+              "cargo": true,
+              "nombre": "Antonio",
+              "votos": {
+                "pro": 3066,
+                "def": 3066
+              },
+              "orden": 1,
+              "porcentaje": {
+                "pro": 32.9,
+                "def": 32.9
+              },
+              "codigo": "00301461001"
+            }
+          ],
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "6",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 3,
+          "candidatos": [
+            {
+              "apellido1": "Henríquez de Luna",
+              "apellido2": "Losada",
+              "partido": null,
+              "cargo": null,
+              "nombre": "Iñigo",
+              "votos": {
+                "pro": 1549,
+                "def": 1549
+              },
+              "orden": 2,
+              "porcentaje": {
+                "pro": 16.62,
+                "def": 16.62
+              },
+              "codigo": "00300061002"
+            },
+            {
+              "apellido1": "Velasco",
+              "apellido2": "Vidal-Abarca",
+              "partido": null,
+              "cargo": null,
+              "nombre": "Ana María",
+              "votos": {
+                "pro": 1481,
+                "def": 1481
+              },
+              "orden": 3,
+              "porcentaje": {
+                "pro": 15.89,
+                "def": 15.89
+              },
+              "codigo": "00300061003"
+            },
+            {
+              "apellido1": "Cuartero",
+              "apellido2": "Lorenzo",
+              "partido": null,
+              "cargo": null,
+              "nombre": "Ana María",
+              "votos": {
+                "pro": 1663,
+                "def": 1663
+              },
+              "orden": 1,
+              "porcentaje": {
+                "pro": 17.84,
+                "def": 17.84
+              },
+              "codigo": "00300061001"
+            }
+          ],
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "5",
+              "cargos": {
+                "pro": 3,
+                "def": 3
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 2,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "2",
+              "cargos": {
+                "pro": 1,
+                "def": 1
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 1,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "15",
+              "cargos": {
+                "pro": 0,
+                "def": 0
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 3,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "hayEmpate": {
+        "pro": false,
+        "def": false
+      },
+      "candidaturas": [
+        {
+          "partido": {
+            "codigo": "7"
+          },
+          "nombre": "Pedro",
+          "apellido1": "Rollán",
+          "apellido2": "Ojeda",
+          "codigo": "00300071001",
+          "votos": {
+            "pro": 4170,
+            "def": 4170
+          },
+          "porcentaje": {
+            "pro": 44.74,
+            "def": 44.74
+          },
+          "cargo": true,
+          "orden": 1
+        },
+        {
+          "partido": {
+            "codigo": "7"
+          },
+          "nombre": "María Inmaculada",
+          "apellido1": "Sanz",
+          "apellido2": "Otero",
+          "codigo": "00300071002",
+          "votos": {
+            "pro": 4107,
+            "def": 4107
+          },
+          "porcentaje": {
+            "pro": 44.07,
+            "def": 44.07
+          },
+          "cargo": true,
+          "orden": 2
+        },
+        {
+          "partido": {
+            "codigo": "7"
+          },
+          "nombre": "Carlos",
+          "apellido1": "García",
+          "apellido2": "Adanero",
+          "codigo": "00300071003",
+          "votos": {
+            "pro": 3947,
+            "def": 3947
+          },
+          "porcentaje": {
+            "pro": 42.35,
+            "def": 42.35
+          },
+          "cargo": true,
+          "orden": 3
+        },
+        {
+          "partido": {
+            "codigo": "146"
+          },
+          "nombre": "Antonio",
+          "apellido1": "Hernando",
+          "apellido2": "Vera",
+          "codigo": "00301461001",
+          "votos": {
+            "pro": 3066,
+            "def": 3066
+          },
+          "porcentaje": {
+            "pro": 32.9,
+            "def": 32.9
+          },
+          "cargo": true,
+          "orden": 1
+        },
+        {
+          "partido": {
+            "codigo": "146"
+          },
+          "nombre": "María",
+          "apellido1": "Acín",
+          "apellido2": "Carrera",
+          "codigo": "00301461002",
+          "votos": {
+            "pro": 3051,
+            "def": 3051
+          },
+          "porcentaje": {
+            "pro": 32.73,
+            "def": 32.73
+          },
+          "cargo": false,
+          "orden": 2
+        }
+      ],
+      "cargos": 4,
+      "cargosEleccion": null,
+      "alcaldes": null,
+      "escrutinioAnt": [
+        {
+          "convocatoria": "07-23",
+          "votosBlancos": {
+            "pro": 47432,
+            "def": 48887
+          },
+          "votosNulos": {
+            "pro": 55965,
+            "def": 57422
+          },
+          "votosTotales": {
+            "pro": 3587167,
+            "def": 3632007
+          },
+          "porcVotosBlancos": {
+            "pro": 1.37,
+            "def": 1.36
+          },
+          "porcVotosNulos": {
+            "pro": 1.56,
+            "def": 1.58
+          },
+          "votosPartidos": {
+            "pro": 3410432,
+            "def": 3525698
+          },
+          "votosValidos": {
+            "pro": 3457864,
+            "def": 3574585
+          },
+          "abstencion": {
+            "pro": 1163468,
+            "def": 1592554
+          },
+          "mesasEscrutadas": {
+            "pro": 6974,
+            "def": 7118
+          },
+          "censoNocheEscrutado": null,
+          "participacion": {
+            "pro": 75.5,
+            "def": 69.51
+          },
+          "porcVotosValidos": {
+            "pro": 96.39,
+            "def": 98.41
+          },
+          "porcAbstencion": {
+            "pro": 24.49,
+            "def": 30.48
+          },
+          "porcVotosPartidos": {
+            "pro": 98.62,
+            "def": 98.63
+          },
+          "porcCensoNocheEscrutado": null,
+          "porcMesasEscrutadas": null,
+          "delta": {
+            "abstencion": {
+              "pro": -1589448,
+              "def": -1589448
+            },
+            "votosBlancos": {
+              "pro": -48729,
+              "def": -48729
+            },
+            "votosValidos": {
+              "pro": -3565266,
+              "def": -3565266
+            },
+            "votosPartidos": {
+              "pro": -3516537,
+              "def": -3516537
+            },
+            "votosNulos": {
+              "pro": -57270,
+              "def": -57270
+            },
+            "votosTotales": {
+              "pro": -3622536,
+              "def": -3622536
+            },
+            "porcVotosBlancos": {
+              "pro": 0.33,
+              "def": 0.33
+            },
+            "porcVotosValidos": {
+              "pro": -0.02,
+              "def": -0.02
+            },
+            "porcVotosNulos": {
+              "pro": 0.02,
+              "def": 0.02
+            },
+            "porcVotosPartidos": {
+              "pro": -0.33,
+              "def": -0.33
+            },
+            "porcAbstencion": {
+              "pro": -5.79,
+              "def": -5.79
+            },
+            "participacion": {
+              "pro": 5.79,
+              "def": 5.79
+            }
+          },
+          "partidoResto": null,
+          "partidos": null,
+          "candidaturas": null,
+          "cargos": null,
+          "alcaldes": null
+        }
+      ],
+      "partidoUltimoEscano": null,
+      "partidoCercano": null
+    },
+    "escrutinioAnt": [
+      {
+        "convocatoria": "07-23",
+        "votosBlancos": {
+          "pro": 47432,
+          "def": 48887
+        },
+        "votosNulos": {
+          "pro": 55965,
+          "def": 57422
+        },
+        "votosTotales": {
+          "pro": 3587167,
+          "def": 3632007
+        },
+        "porcVotosBlancos": {
+          "pro": 1.37,
+          "def": 1.36
+        },
+        "porcVotosNulos": {
+          "pro": 1.56,
+          "def": 1.58
+        },
+        "votosPartidos": {
+          "pro": 3410432,
+          "def": 3525698
+        },
+        "votosValidos": {
+          "pro": 3457864,
+          "def": 3574585
+        },
+        "abstencion": {
+          "pro": 1163468,
+          "def": 1592554
+        },
+        "mesasEscrutadas": {
+          "pro": 6974,
+          "def": 7118
+        },
+        "censoNocheEscrutado": {
+          "pro": 4750423,
+          "def": 5224561
+        },
+        "participacion": {
+          "pro": 75.5,
+          "def": 69.51
+        },
+        "porcVotosValidos": {
+          "pro": 96.39,
+          "def": 98.41
+        },
+        "porcAbstencion": {
+          "pro": 24.49,
+          "def": 30.48
+        },
+        "porcVotosPartidos": {
+          "pro": 98.62,
+          "def": 98.63
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 90.92,
+          "def": 100.0
+        },
+        "porcMesasEscrutadas": {
+          "pro": 97.97,
+          "def": 100.0
+        },
+        "delta": null,
+        "partidoResto": {
+          "codigo": "9998",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        "partidos": [
+          {
+            "codigo": "5",
+            "cargos": {
+              "pro": 3,
+              "def": 3
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 2,
+            "candidatos": [
+              {
+                "apellido1": "Rollán",
+                "apellido2": "Ojeda",
+                "partido": null,
+                "cargo": true,
+                "nombre": "Pedro",
+                "votos": {
+                  "pro": 1450671,
+                  "def": 1505318
+                },
+                "orden": 1,
+                "porcentaje": {
+                  "pro": 41.95,
+                  "def": 42.11
+                },
+                "codigo": "00300051001"
+              }
+            ],
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "2",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 1,
+            "candidatos": [
+              {
+                "apellido1": "Luna",
+                "apellido2": "Zarza",
+                "partido": null,
+                "cargo": null,
+                "nombre": "María del Valle",
+                "votos": {
+                  "pro": 950039,
+                  "def": 981051
+                },
+                "orden": 3,
+                "porcentaje": {
+                  "pro": 27.47,
+                  "def": 27.44
+                },
+                "codigo": "00300021003"
+              }
+            ],
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "15",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 3,
+            "candidatos": [
+              {
+                "apellido1": "Carrasco",
+                "apellido2": "González",
+                "partido": null,
+                "cargo": null,
+                "nombre": "Hugo",
+                "votos": {
+                  "pro": 12831,
+                  "def": 12980
+                },
+                "orden": 1,
+                "porcentaje": {
+                  "pro": 0.37,
+                  "def": 0.36
+                },
+                "codigo": "00300151001"
+              }
+            ],
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "6",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": [
+              {
+                "apellido1": "Escobar",
+                "apellido2": "Moreno",
+                "partido": null,
+                "cargo": null,
+                "nombre": "Julia",
+                "votos": {
+                  "pro": 395118,
+                  "def": 410404
+                },
+                "orden": 2,
+                "porcentaje": {
+                  "pro": 11.42,
+                  "def": 11.48
+                },
+                "codigo": "00300061002"
+              }
+            ],
+            "partidosEnfrentamiento": []
+          }
+        ],
+        "candidaturas": [
+          {
+            "partido": {
+              "codigo": "5"
+            },
+            "nombre": "Pedro",
+            "apellido1": "Rollán",
+            "apellido2": "Ojeda",
+            "codigo": "00300051001",
+            "votos": {
+              "pro": 1450671,
+              "def": 1505318
+            },
+            "porcentaje": {
+              "pro": 41.95,
+              "def": 42.11
+            },
+            "cargo": true,
+            "orden": 1
+          },
+          {
+            "partido": {
+              "codigo": "5"
+            },
+            "nombre": "Pío",
+            "apellido1": "García-Escudero",
+            "apellido2": "Márquez",
+            "codigo": "00300051002",
+            "votos": {
+              "pro": 1415953,
+              "def": 1468969
+            },
+            "porcentaje": {
+              "pro": 40.94,
+              "def": 41.09
+            },
+            "cargo": true,
+            "orden": 2
+          },
+          {
+            "partido": {
+              "codigo": "5"
+            },
+            "nombre": "Paloma",
+            "apellido1": "Martín",
+            "apellido2": "Martín",
+            "codigo": "00300051003",
+            "votos": {
+              "pro": 1399006,
+              "def": 1453394
+            },
+            "porcentaje": {
+              "pro": 40.45,
+              "def": 40.65
+            },
+            "cargo": true,
+            "orden": 3
+          },
+          {
+            "partido": {
+              "codigo": "2"
+            },
+            "nombre": "José Manuel",
+            "apellido1": "Franco",
+            "apellido2": "Pardo",
+            "codigo": "00300021001",
+            "votos": {
+              "pro": 1030269,
+              "def": 1063568
+            },
+            "porcentaje": {
+              "pro": 29.79,
+              "def": 29.75
+            },
+            "cargo": true,
+            "orden": 1
+          },
+          {
+            "partido": {
+              "codigo": "2"
+            },
+            "nombre": "Santiago",
+            "apellido1": "Llorente",
+            "apellido2": "Gutiérrez",
+            "codigo": "00300021002",
+            "votos": {
+              "pro": 975966,
+              "def": 1007322
+            },
+            "porcentaje": {
+              "pro": 28.22,
+              "def": 28.18
+            },
+            "cargo": false,
+            "orden": 2
+          }
+        ],
+        "cargos": 4,
+        "alcaldes": null
+      }
+    ],
+    "flagVotaCandidato": true,
+    "id": {
+      "scopeId": "000000000000000000000b0e",
+      "eleccion": 3
+    },
+    "isCircuns": 1,
+    "nivel": 30,
+    "nombre": "MADRID",
+    "showEscrutinio": true
+  }
+}

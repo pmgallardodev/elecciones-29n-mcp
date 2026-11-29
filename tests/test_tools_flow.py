@@ -952,3 +952,15 @@ def test_count_next_step_leads_with_the_census_share_like_the_website(api):
     step = result.next_step
     assert step.index("29.45% of the census counted") < step.index("35.14% of polling stations")
     assert "census_counted_pct" in step
+
+
+def test_senate_count_reports_seats_per_party_and_votes_per_candidate(api):
+    api.phase = 2
+    night_path = f"{SCOPE_DATA}/getScopeData/{MADRID_PROVINCE}/2/3/1/0"
+    api.overrides[night_path] = read_fixture("scope_count_senado_provincia_nomap")
+    result = run(tools.elecciones29n_get_scope_results(
+        GetScopeResultsInput(scope_id=MADRID_PROVINCE, chamber="senado", data_source="pro")))
+    assert result.count.votes_per_candidate is True
+    assert result.count.parties[0].seats == 3 and result.count.parties[0].votes is None
+    assert "per candidate" in result.next_step and "count.candidates" in result.next_step
+    assert "Report votes, percentages and seats from 'count.parties'" not in result.next_step

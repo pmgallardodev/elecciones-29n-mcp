@@ -491,17 +491,24 @@ class PartyComparison(BaseModel):
         default=None, description="Data source of the 2023 baseline figures ('def', the definitive count)."
     )
     delta_votes: Optional[int] = Field(
-        default=None, description="None before counting starts and for candidacies that do not run again."
+        default=None,
+        description=(
+            "None before counting starts, for candidacies that do not run again and for the Senado "
+            "(votes per candidate: 'votes' and 'votes_pct' are None too, seats are kept)."
+        ),
     )
     delta_votes_pct: Optional[float] = None
     delta_seats: Optional[int] = None
 
 
+_SENATE_VOTES_NOTE = "None for the Senado, whose votes are cast per candidate (see 'candidates')."
+
+
 class PartyResult(PartyInfo):
     """Votes and seats of one candidacy."""
 
-    votes: Optional[int] = None
-    votes_pct: Optional[float] = None
+    votes: Optional[int] = Field(default=None, description=_SENATE_VOTES_NOTE)
+    votes_pct: Optional[float] = Field(default=None, description=_SENATE_VOTES_NOTE)
     seats: Optional[int] = None
     previous: Optional[PartyComparison] = None
 
@@ -558,8 +565,8 @@ class PreviousCount(CountTotals):
 class PartyBrief(PartyInfo):
     """Leading or winning candidacy of a territory."""
 
-    votes: Optional[int] = None
-    votes_pct: Optional[float] = None
+    votes: Optional[int] = Field(default=None, description=_SENATE_VOTES_NOTE)
+    votes_pct: Optional[float] = Field(default=None, description=_SENATE_VOTES_NOTE)
     seats: Optional[int] = None
 
 
@@ -599,6 +606,13 @@ class CountInfo(CountTotals):
     census_counted_pct: Optional[float] = Field(
         default=None,
         description="Percentage of the census counted: the headline progress figure of the website ('Totalizado').",
+    )
+    votes_per_candidate: bool = Field(
+        default=False,
+        description=(
+            "True for the Senado (the website flag 'flagVotaCandidato'): votes are cast per candidate, so "
+            "'parties' carry seats only (votes and votes_pct None) and the votes are in 'candidates'."
+        ),
     )
     parties: list[PartyResult] = Field(
         default_factory=list,

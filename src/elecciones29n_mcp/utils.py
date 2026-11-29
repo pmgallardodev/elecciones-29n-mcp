@@ -16,7 +16,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
-from .config import CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
+from .config import CHAMBERS, CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
 from .models import (
     CandidateResult,
     ChildSummary,
@@ -64,6 +64,8 @@ PLACEHOLDER_PARTY_CODES = frozenset({"0", "00"})
 # Code of a current row with no candidacy behind it (no acronym, no figures) seen in the
 # Senado national payload; it is ignored unless the candidacies catalog knows it.
 UNKNOWN_ROW_CODE = "9999"
+
+SENATE_ELEC = CHAMBERS["senado"].elec
 
 
 class InvalidConfigError(ValueError):
@@ -140,6 +142,16 @@ def is_current_party_code(code: Any) -> bool:
         return False
     text = str(code).strip()
     return bool(text) and text not in PLACEHOLDER_PARTY_CODES
+
+
+def votes_per_candidate(flag: Any, elec: int) -> bool:
+    """True when votes are cast per candidate, so party rows carry seats but no votes.
+
+    The website marks it with 'flagVotaCandidato' (Senate constituencies). The Senate national
+    payload carries the flag false although its party rows also read 0 votes (live sample of
+    2026-11-29), so every Senate payload is read per candidate.
+    """
+    return flag is True or elec == SENATE_ELEC
 
 
 def _previous_entries(entries: Any) -> list[dict]:
@@ -608,12 +620,14 @@ def _party_comparison(
     elec: int,
     started: bool,
     current: Optional[tuple[Optional[int], Optional[float], Optional[int]]] = None,
+    per_candidate: bool = False,
 ) -> Optional[PartyComparison]:
     """Previous-call counterpart of a candidacy and the change.
 
     Several 2023 candidacies can map to one 2026 candidacy: their figures are summed
     and the deltas are computed from 'current' (votes, votes %, seats). Without
-    'current' (a candidacy that does not run again) no delta is reported.
+    'current' (a candidacy that does not run again) no delta is reported. With
+    'per_candidate' (Senate) the rows carry seats only: votes and their deltas are None.
     """
     counterparts = _previous_entries(entries)
     if not counterparts:
@@ -646,6 +660,8 @@ def _party_comparison(
                 round(cur_pct - votes_pct, 2) if cur_pct is not None and votes_pct is not None else None
             )
             delta_seats = cur_seats - seats if cur_seats is not None and seats is not None else None
+    if per_candidate:
+        votes = votes_pct = delta_votes = delta_votes_pct = None
     return PartyComparison(
         call=call,
         code=codes[0] if codes else None,
@@ -684,7 +700,9 @@ def _elected(cargo: Any, source: str, started: bool) -> Optional[bool]:
     return cargo if isinstance(cargo, bool) else None
 
 
-def _last_seat(escrutinio: dict, source: str, parties: PartyCatalog, elec: int) -> Optional[LastSeat]:
+def _last_seat(
+    escrutinio: dict, source: str, parties: PartyCatalog, elec: int, per_candidate: bool = False
+) -> Optional[LastSeat]:
     """Last-seat duel ('partidoUltimoEscano' and 'partidoCercano'), or None when not published."""
     holder = escrutinio.get("partidoUltimoEscano")
     challenger = escrutinio.get("partidoCercano")
@@ -693,8 +711,8 @@ def _last_seat(escrutinio: dict, source: str, parties: PartyCatalog, elec: int) 
     if holder is None and challenger is None:
         return None
     return LastSeat(
-        holder=_brief(holder, source, parties, elec) if holder else None,
-        challenger=_brief(challenger, source, parties, elec) if challenger else None,
+        holder=_brief(holder, source, parties, elec, per_candidate) if holder else None,
+        challenger=_brief(challenger, source, parties, elec, per_candidate) if challenger else None,
         challenger_votes_short=_num(challenger.get("votosFaltantes"), source) if challenger else None,
         challenger_pct_short=_pct(challenger.get("porcentajeFaltante"), source) if challenger else None,
     )
@@ -706,6 +724,7 @@ def build_count(
     source: str,
     parties: PartyCatalog,
     elec: int,
+    candidate_vote_flag: Any = None,
 ) -> Optional[CountInfo]:
     """Vote count of a scope.
 
@@ -716,9 +735,12 @@ def build_count(
         source: 'pro' or 'def'.
         parties: Candidacies catalog.
         elec: Election code of the chamber.
+        candidate_vote_flag: The scope 'flagVotaCandidato' value. When votes are cast per
+            candidate (see 'votes_per_candidate') party votes are None and seats are kept.
     """
     if not isinstance(escrutinio, dict):
         return None
+    per_candidate = votes_per_candidate(candidate_vote_flag, elec)
     totals = _totals(escrutinio, source)
     counted = _num(escrutinio.get("mesasEscrutadas"), source)
     counted_pct = _pct(escrutinio.get("porcMesasEscrutadas"), source)
@@ -733,7 +755,9 @@ def build_count(
         if not is_current_party_code(item.get("codigo")):
             # Placeholder rows carry the previous-call candidacies without a current counterpart
             # in the payload, so no delta is comparable.
-            comparison = _party_comparison(item.get("partidosEnfrentamiento"), source, parties, elec, started)
+            comparison = _party_comparison(
+                item.get("partidosEnfrentamiento"), source, parties, elec, started, per_candidate=per_candidate
+            )
             if comparison is not None and is_current_party_code(comparison.code):
                 orphans.append(comparison)
             continue
@@ -742,16 +766,18 @@ def build_count(
             continue
         if _previous_entries(item.get("partidosEnfrentamiento")):
             paired = True
-        votes = _num(item.get("votos"), source)
         seats = _num(item.get("cargos"), source)
-        votes_pct = _pct(item.get("porcentaje"), source)
+        # Per-candidate payloads read 0 votes in every party row: the votes are not published.
+        votes = None if per_candidate else _num(item.get("votos"), source)
+        votes_pct = None if per_candidate else _pct(item.get("porcentaje"), source)
         row = PartyResult(
             **_party_fields(parties, elec, CURRENT_CALL, item.get("codigo")),
             votes=votes,
             votes_pct=votes_pct,
             seats=seats,
             previous=_party_comparison(
-                item.get("partidosEnfrentamiento"), source, parties, elec, started, (votes, votes_pct, seats)
+                item.get("partidosEnfrentamiento"), source, parties, elec, started, (votes, votes_pct, seats),
+                per_candidate,
             ),
         )
         party_rows.append((_sort_key(votes, seats, item.get("orden")), row))
@@ -800,6 +826,7 @@ def build_count(
         counted_pct=counted_pct,
         census_counted=_num(escrutinio.get("censoNocheEscrutado"), source),
         census_counted_pct=_pct(escrutinio.get("porcCensoNocheEscrutado"), source),
+        votes_per_candidate=per_candidate,
         parties=[row for _, row in party_rows],
         candidates=[row for _, row in candidate_rows],
         previous=previous_count,
@@ -808,7 +835,7 @@ def build_count(
         # 2023 candidacies do not run again; the Senado payloads pair none.
         withdrawn_previous=orphans if paired else [],
         previous_unpaired=[] if paired else orphans,
-        last_seat=_last_seat(escrutinio, source, parties, elec) if started else None,
+        last_seat=_last_seat(escrutinio, source, parties, elec, per_candidate) if started else None,
     )
 
 
@@ -817,11 +844,12 @@ def build_count(
 # ---------------------------------------------------------------------------
 
 
-def _brief(item: dict, source: str, parties: PartyCatalog, elec: int) -> PartyBrief:
+def _brief(item: dict, source: str, parties: PartyCatalog, elec: int, per_candidate: bool = False) -> PartyBrief:
+    """Candidacy of a map entry or a last-seat marker; without votes when they are cast per candidate."""
     return PartyBrief(
         **_party_fields(parties, elec, CURRENT_CALL, item.get("codigo")),
-        votes=_num(item.get("votos"), source),
-        votes_pct=_pct(item.get("porcentaje"), source),
+        votes=None if per_candidate else _num(item.get("votos"), source),
+        votes_pct=None if per_candidate else _pct(item.get("porcentaje"), source),
         seats=_num(item.get("cargos"), source),
     )
 
@@ -958,15 +986,17 @@ def _winner_decision(
 ) -> _WinnerDecision:
     """Winner of one map entry, shared by the winners map and the children summaries."""
     rows = _ranked_rows(escrutinio.get("partidos"), source)
+    # Map entries carry no 'flagVotaCandidato': the chamber decides (Senate votes are per candidate).
+    per_candidate = votes_per_candidate(None, elec)
     official = inferred = None
     tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source)
     if started:
         code = _official_winner_code(escrutinio.get("partidoGanador"), source)
         if code is not None:
             row = next((p for p in rows if str(p.get("codigo")) == code), {"codigo": code})
-            official = _brief(row, source, parties, elec)
+            official = _brief(row, source, parties, elec, per_candidate)
         if rows and not tie:
-            inferred = _brief(rows[0], source, parties, elec)
+            inferred = _brief(rows[0], source, parties, elec, per_candidate)
     if not started:
         basis = "not_started"
     elif official is not None:
