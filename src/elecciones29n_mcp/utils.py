@@ -61,6 +61,9 @@ BASELINE_SOURCE = "def"
 # previous-call candidacies without a counterpart in this one, and "0" is the winner
 # marker ('partidoGanador') of a territory without a single winner (a tie).
 PLACEHOLDER_PARTY_CODES = frozenset({"0", "00"})
+# Code of a current row with no candidacy behind it (no acronym, no figures) seen in the
+# Senado national payload; it is ignored unless the candidacies catalog knows it.
+UNKNOWN_ROW_CODE = "9999"
 
 
 class InvalidConfigError(ValueError):
@@ -722,17 +725,23 @@ def build_count(
     started = _positive(counted, counted_pct, totals["total_votes"])
 
     party_rows = []
-    withdrawn = []
+    orphans = []
+    paired = False
     for item in escrutinio.get("partidos") or []:
         if not isinstance(item, dict):
             continue
         if not is_current_party_code(item.get("codigo")):
-            # Placeholder rows carry the previous-call candidacies that do not run again: they
-            # have no current counterpart, so no delta is comparable.
+            # Placeholder rows carry the previous-call candidacies without a current counterpart
+            # in the payload, so no delta is comparable.
             comparison = _party_comparison(item.get("partidosEnfrentamiento"), source, parties, elec, started)
             if comparison is not None and is_current_party_code(comparison.code):
-                withdrawn.append(comparison)
+                orphans.append(comparison)
             continue
+        code = str(item.get("codigo")).strip()
+        if code == UNKNOWN_ROW_CODE and parties.get(elec, CURRENT_CALL, code) is None:
+            continue
+        if _previous_entries(item.get("partidosEnfrentamiento")):
+            paired = True
         votes = _num(item.get("votos"), source)
         seats = _num(item.get("cargos"), source)
         votes_pct = _pct(item.get("porcentaje"), source)
@@ -795,7 +804,10 @@ def build_count(
         candidates=[row for _, row in candidate_rows],
         previous=previous_count,
         change_vs_previous=change,
-        withdrawn_previous=withdrawn,
+        # Only a payload that pairs some current candidacy with its 2023 counterpart tells which
+        # 2023 candidacies do not run again; the Senado payloads pair none.
+        withdrawn_previous=orphans if paired else [],
+        previous_unpaired=[] if paired else orphans,
         last_seat=_last_seat(escrutinio, source, parties, elec) if started else None,
     )
 

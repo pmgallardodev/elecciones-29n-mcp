@@ -1,0 +1,1828 @@
+{
+  "scope": {
+    "codigo": "1",
+    "nombre": "ESPAÑA",
+    "nivel": 1,
+    "id": {
+      "scopeId": "00000000000000000000000b",
+      "eleccion": 3
+    },
+    "isCircuns": 2,
+    "escrutinio": {
+      "envio": 34,
+      "fecha": {
+        "pro": "2026-11-29T20:49:24.007+00:00",
+        "def": "2026-11-29T20:49:24.007+00:00"
+      },
+      "censoNocheEscrutado": {
+        "pro": 839547,
+        "def": 839547
+      },
+      "mesasEscrutadas": {
+        "pro": 4100,
+        "def": 4100
+      },
+      "votosValidos": {
+        "pro": 639976,
+        "def": 639976
+      },
+      "votosBlancos": {
+        "pro": 13120,
+        "def": 13120
+      },
+      "votosNulos": {
+        "pro": 15472,
+        "def": 15472
+      },
+      "votosPartidos": {
+        "pro": 626856,
+        "def": 626856
+      },
+      "votosTotales": {
+        "pro": 655448,
+        "def": 655448
+      },
+      "abstencion": {
+        "pro": 184099,
+        "def": 184099
+      },
+      "porcMesasEscrutadas": {
+        "pro": 6.71,
+        "def": 6.71
+      },
+      "porcCensoNocheEscrutado": {
+        "pro": 2.33,
+        "def": 2.33
+      },
+      "porcVotosBlancos": {
+        "pro": 2.05,
+        "def": 2.05
+      },
+      "porcVotosPartidos": {
+        "pro": 97.94,
+        "def": 97.94
+      },
+      "porcVotosNulos": {
+        "pro": 2.36,
+        "def": 2.36
+      },
+      "porcVotosValidos": {
+        "pro": 97.63,
+        "def": 97.63
+      },
+      "porcAbstencion": {
+        "pro": 21.92,
+        "def": 21.92
+      },
+      "participacion": {
+        "pro": 78.07,
+        "def": 78.07
+      },
+      "partidos": [
+        {
+          "codigo": "7",
+          "cargos": {
+            "pro": 101,
+            "def": 101
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 4,
+          "candidatos": null,
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "84",
+          "cargos": {
+            "pro": 66,
+            "def": 66
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 2,
+          "candidatos": null,
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "62",
+          "cargos": {
+            "pro": 16,
+            "def": 16
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 2,
+          "candidatos": null,
+          "partidosEnfrentamiento": []
+        },
+        {
+          "codigo": "9999",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "5",
+              "cargos": {
+                "pro": 120,
+                "def": 120
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 5,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "2",
+              "cargos": {
+                "pro": 72,
+                "def": 72
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 3,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "95",
+              "cargos": {
+                "pro": 7,
+                "def": 7
+              },
+              "votos": {
+                "pro": 0,
+                "def": 0
+              },
+              "porcentaje": {
+                "pro": 0.0,
+                "def": 0.0
+              },
+              "orden": 2,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "hayEmpate": null,
+      "candidaturas": [],
+      "cargos": 209,
+      "cargosEleccion": null,
+      "escrutinioAnt": [
+        {
+          "convocatoria": "07-23",
+          "votosBlancos": {
+            "pro": 380580,
+            "def": 385805
+          },
+          "votosNulos": {
+            "pro": 559603,
+            "def": 567497
+          },
+          "votosTotales": {
+            "pro": 24649511,
+            "def": 24852532
+          },
+          "porcVotosBlancos": {
+            "pro": 1.59,
+            "def": 1.58
+          },
+          "porcVotosNulos": {
+            "pro": 2.27,
+            "def": 2.28
+          },
+          "votosPartidos": {
+            "pro": 23473741,
+            "def": 23899230
+          },
+          "votosValidos": {
+            "pro": 23854321,
+            "def": 24285035
+          },
+          "abstencion": {
+            "pro": 10159579,
+            "def": 12616926
+          },
+          "mesasEscrutadas": {
+            "pro": 59781,
+            "def": 60314
+          },
+          "censoNocheEscrutado": null,
+          "participacion": {
+            "pro": 70.81,
+            "def": 66.32
+          },
+          "porcVotosValidos": {
+            "pro": 96.77,
+            "def": 97.71
+          },
+          "porcAbstencion": {
+            "pro": 29.18,
+            "def": 33.67
+          },
+          "porcVotosPartidos": {
+            "pro": 98.4,
+            "def": 98.41
+          },
+          "porcCensoNocheEscrutado": null,
+          "porcMesasEscrutadas": null,
+          "delta": {
+            "abstencion": {
+              "pro": -12432827,
+              "def": -12432827
+            },
+            "votosBlancos": {
+              "pro": -372685,
+              "def": -372685
+            },
+            "votosValidos": {
+              "pro": -23645059,
+              "def": -23645059
+            },
+            "votosPartidos": {
+              "pro": -23272374,
+              "def": -23272374
+            },
+            "votosNulos": {
+              "pro": -552025,
+              "def": -552025
+            },
+            "votosTotales": {
+              "pro": -24197084,
+              "def": -24197084
+            },
+            "porcVotosBlancos": {
+              "pro": 0.47,
+              "def": 0.47
+            },
+            "porcVotosValidos": {
+              "pro": -0.08,
+              "def": -0.08
+            },
+            "porcVotosNulos": {
+              "pro": 0.08,
+              "def": 0.08
+            },
+            "porcVotosPartidos": {
+              "pro": -0.47,
+              "def": -0.47
+            },
+            "porcAbstencion": {
+              "pro": -11.75,
+              "def": -11.75
+            },
+            "participacion": {
+              "pro": 11.75,
+              "def": 11.75
+            }
+          },
+          "partidoResto": null,
+          "partidos": null,
+          "candidaturas": null,
+          "cargos": null,
+          "alcaldes": null
+        }
+      ],
+      "partidoUltimoEscano": null,
+      "partidoCercano": null
+    },
+    "escrutinioAnt": [
+      {
+        "convocatoria": "07-23",
+        "votosBlancos": {
+          "pro": 380580,
+          "def": 385805
+        },
+        "votosNulos": {
+          "pro": 559603,
+          "def": 567497
+        },
+        "votosTotales": {
+          "pro": 24649511,
+          "def": 24852532
+        },
+        "porcVotosBlancos": {
+          "pro": 1.59,
+          "def": 1.58
+        },
+        "porcVotosNulos": {
+          "pro": 2.27,
+          "def": 2.28
+        },
+        "votosPartidos": {
+          "pro": 23473741,
+          "def": 23899230
+        },
+        "votosValidos": {
+          "pro": 23854321,
+          "def": 24285035
+        },
+        "abstencion": {
+          "pro": 10159579,
+          "def": 12616926
+        },
+        "mesasEscrutadas": {
+          "pro": 59781,
+          "def": 60314
+        },
+        "censoNocheEscrutado": {
+          "pro": 34805952,
+          "def": 37469458
+        },
+        "participacion": {
+          "pro": 70.81,
+          "def": 66.32
+        },
+        "porcVotosValidos": {
+          "pro": 96.77,
+          "def": 97.71
+        },
+        "porcAbstencion": {
+          "pro": 29.18,
+          "def": 33.67
+        },
+        "porcVotosPartidos": {
+          "pro": 98.4,
+          "def": 98.41
+        },
+        "porcCensoNocheEscrutado": {
+          "pro": 92.89,
+          "def": 100.0
+        },
+        "porcMesasEscrutadas": {
+          "pro": 99.11,
+          "def": 100.0
+        },
+        "delta": null,
+        "partidoResto": {
+          "codigo": "9998",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": null,
+          "candidatos": null,
+          "partidosEnfrentamiento": null
+        },
+        "partidos": [
+          {
+            "codigo": "5",
+            "cargos": {
+              "pro": 120,
+              "def": 120
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 5,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "83",
+                "cargos": {
+                  "pro": 0,
+                  "def": 83
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 1,
+                "convocatoria": "11-19",
+                "enfrentamiento": 5,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": 37,
+                    "def": 37
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "2",
+            "cargos": {
+              "pro": 72,
+              "def": 72
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 3,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "94",
+                "cargos": {
+                  "pro": 0,
+                  "def": 93
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 0,
+                "convocatoria": "11-19",
+                "enfrentamiento": 2,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": -21,
+                    "def": -21
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "95",
+            "cargos": {
+              "pro": 7,
+              "def": 7
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 2,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "75",
+            "cargos": {
+              "pro": 4,
+              "def": 4
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 1,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "22",
+                "cargos": {
+                  "pro": 0,
+                  "def": 9
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 9,
+                "convocatoria": "11-19",
+                "enfrentamiento": 75,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": -5,
+                    "def": -5
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "89",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 2,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "88",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 1,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "4",
+                "cargos": {
+                  "pro": 0,
+                  "def": 1
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 4,
+                "convocatoria": "11-19",
+                "enfrentamiento": 88,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": 0,
+                    "def": 0
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "87",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 1,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "57",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 3,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "41",
+                "cargos": {
+                  "pro": 0,
+                  "def": 3
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 6,
+                "convocatoria": "11-19",
+                "enfrentamiento": 57,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": -2,
+                    "def": -2
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "74",
+            "cargos": {
+              "pro": 1,
+              "def": 1
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 1,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "9",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "35",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 3,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "3",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 11,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "80",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "17",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "84",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 5,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "46",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "36",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "6",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "116",
+                "cargos": {
+                  "pro": 0,
+                  "def": 2
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 2,
+                "convocatoria": "11-19",
+                "enfrentamiento": 6,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": -2,
+                    "def": -2
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "40",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 12,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "39",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "44",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 12,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "42",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "10",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "43",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "63",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 9,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "34",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "8",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "16",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "18",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "41",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 9,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "73",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 6,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "20",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "19",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "83",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 9,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "37",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "12",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "27",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "4",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 3,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "23",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": [
+              {
+                "codigo": "108",
+                "cargos": {
+                  "pro": 0,
+                  "def": 2
+                },
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "porcentaje": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "orden": 3,
+                "convocatoria": "11-19",
+                "enfrentamiento": 23,
+                "delta": {
+                  "votos": {
+                    "pro": 0,
+                    "def": 0
+                  },
+                  "votosPorc": {
+                    "pro": 0.0,
+                    "def": 0.0
+                  },
+                  "cargos": {
+                    "pro": -2,
+                    "def": -2
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "codigo": "90",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 6,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "28",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 9,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "62",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 5,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "65",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "13",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "14",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 8,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "60",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 11,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "31",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 4,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "69",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "70",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 6,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "55",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 2,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "26",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 10,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "38",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 7,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "15",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 9,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "24",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 11,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "7",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 6,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          },
+          {
+            "codigo": "32",
+            "cargos": {
+              "pro": 0,
+              "def": 0
+            },
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentaje": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "enfrentamiento": null,
+            "orden": 6,
+            "candidatos": null,
+            "partidosEnfrentamiento": []
+          }
+        ],
+        "candidaturas": null,
+        "cargos": 208,
+        "alcaldes": null
+      }
+    ],
+    "showEscrutinio": true
+  }
+}

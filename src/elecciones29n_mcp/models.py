@@ -608,7 +608,17 @@ class CountInfo(CountTotals):
     )
     withdrawn_previous: list[PartyComparison] = Field(
         default_factory=list,
-        description="Candidacies of the previous election with no counterpart running in this one.",
+        description=(
+            "Candidacies of the previous election with no counterpart running in this one. Only filled when "
+            "the payload pairs current candidacies with their 2023 counterparts (Congreso)."
+        ),
+    )
+    previous_unpaired: list[PartyComparison] = Field(
+        default_factory=list,
+        description=(
+            "Previous-election candidacies of a payload that pairs no current candidacy with 2023 (Senado): "
+            "their 2023 figures, without deltas. They are not known to be withdrawn; do not match them by name."
+        ),
     )
     last_seat: Optional[LastSeat] = Field(
         default=None,

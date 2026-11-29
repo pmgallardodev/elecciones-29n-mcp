@@ -286,6 +286,162 @@
               }
             }
           ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "66",
+              "cargos": {
+                "pro": 1,
+                "def": 1
+              },
+              "votos": {
+                "pro": 81345,
+                "def": 82618
+              },
+              "porcentaje": {
+                "pro": 12.18,
+                "def": 12.19
+              },
+              "orden": 7,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "7",
+              "cargos": {
+                "pro": 0,
+                "def": 0
+              },
+              "votos": {
+                "pro": 2814,
+                "def": 3096
+              },
+              "porcentaje": {
+                "pro": 0.42,
+                "def": 0.45
+              },
+              "orden": 8,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "codigo": "00",
+          "cargos": {
+            "pro": 0,
+            "def": 0
+          },
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentaje": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "enfrentamiento": null,
+          "orden": 9999,
+          "candidatos": null,
+          "partidosEnfrentamiento": [
+            {
+              "codigo": "9",
+              "cargos": {
+                "pro": 0,
+                "def": 0
+              },
+              "votos": {
+                "pro": 537,
+                "def": 548
+              },
+              "porcentaje": {
+                "pro": 0.08,
+                "def": 0.08
+              },
+              "orden": 5,
+              "convocatoria": "07-23",
+              "enfrentamiento": null,
+              "delta": {
+                "votos": {
+                  "pro": 0,
+                  "def": 0
+                },
+                "votosPorc": {
+                  "pro": 0.0,
+                  "def": 0.0
+                },
+                "cargos": {
+                  "pro": 0,
+                  "def": 0
+                }
+              }
+            }
+          ]
         }
       ],
       "hayEmpate": {

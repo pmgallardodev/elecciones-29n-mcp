@@ -28,7 +28,11 @@
       },
       "scope_count_congreso_provincia_nomap.json": {
         "path": "/backend-difu/scope/data/getScopeData/0000000000000000000005fa/1/2/1/0",
-        "note": "2026-11-29 night, A Coruña Congreso; parties and candidacies cut to 4"
+        "note": "2026-11-29 night, A Coruña Congreso; the 4 best current rows and the previous-call placeholder rows, candidacies cut to 4"
+      },
+      "scope_count_senado_nacional_nomap.json": {
+        "path": "/backend-difu/scope/data/getScopeData/00000000000000000000000b/2/3/1/0",
+        "note": "2026-11-29 night, España Senado; 3 current rows, the 9999 row and 3 previous-call placeholder rows"
       }
     }
   }

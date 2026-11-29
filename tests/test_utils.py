@@ -617,3 +617,26 @@ def test_last_seat_is_null_without_the_duel_markers(load_fixture, parties):
     scope["escrutinio"]["partidoUltimoEscano"] = None
     scope["escrutinio"]["partidoCercano"] = None
     assert build_count(scope["escrutinio"], None, "pro", parties, elec=2).last_seat is None
+
+
+def test_senate_payload_without_pairing_does_not_call_2023_parties_withdrawn(load_fixture, parties):
+    # Live Senado sample: no current row carries 'partidosEnfrentamiento', and every 2023 candidacy
+    # (PP 120, PSOE 72...) comes as a '00' placeholder row. Nothing says which ones withdrew.
+    scope = load_fixture("scope_count_senado_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3)
+    assert count.withdrawn_previous == []
+    assert [(p.code, p.seats) for p in count.previous_unpaired] == [("5", 120), ("2", 72), ("95", 7)]
+    assert all(p.delta_seats is None for p in count.previous_unpaired)
+
+
+def test_unknown_9999_row_is_not_a_candidacy(load_fixture, parties):
+    scope = load_fixture("scope_count_senado_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3)
+    assert [p.code for p in count.parties] == ["7", "84", "62"]
+
+
+def test_congreso_pairing_still_lists_withdrawn_candidacies(load_fixture, parties):
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert count.previous_unpaired == []
+    assert len(count.withdrawn_previous) == 3

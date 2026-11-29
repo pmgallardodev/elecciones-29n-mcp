@@ -693,6 +693,9 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       'seats_at_stake', 'parties' (code, acronym, name, color, votes, votes_pct, seats and the
       2023 counterpart with deltas), 'candidates' (Senado: votes and elected flag), 'previous'
       totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
+      'withdrawn_previous': 2023 candidacies that do not run again (Congreso). The Senado payloads pair
+      no candidacy with 2023, so its 2023 candidacies come in 'previous_unpaired' (no deltas): do not
+      call them withdrawn nor match them by name.
       'last_seat' (Congreso provinces, as the website publishes it): 'holder' (candidacy that
       wins the last seat), 'challenger' (closest candidacy to it) and 'challenger_votes_short' /
       'challenger_pct_short' (votes and points it lacks); null when not published.
