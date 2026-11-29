@@ -35,3 +35,6 @@ htmlcov/
 # Operating system
 .DS_Store
 Thumbs.db
+
+# Local work tracking
+odd/
