@@ -1055,3 +1055,50 @@ def test_winners_map_sorted_by_closest_last_seat_with_a_party(api):
     assert [t.party_result.rank for t in result.territories] == [1, 3]
     # The tally still counts every territory, not only the ones shown.
     assert sum(t.territories_won for t in result.tally) == 3
+
+
+# ---------------------------------------------------------------------------
+# Full children detail
+# ---------------------------------------------------------------------------
+
+FULL_MADRID_90 = f"{SCOPE_DATA}/getScopeData/{MADRID_PROVINCE}/1/2/1/1/90"
+SUMMARY_MADRID_90 = f"{SCOPE_DATA}/getScopeDataTopPartidosGanadores/{MADRID_PROVINCE}/1/2/1/1/90"
+DAY_MADRID = f"{SCOPE_DATA}/getScopeData/{MADRID_PROVINCE}/1/2/0/0"
+
+
+def test_full_children_detail_reads_the_full_children_route(api):
+    api.phase = 2
+    api.overrides[FULL_MADRID_90] = read_fixture("scope_count_full_children_map90")
+    api.overrides[DAY_MADRID] = read_fixture("scope_day_nacional_nomap")
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+        scope_id=MADRID_PROVINCE, children_level=90, children_detail="full", data_source="pro")))
+    assert api.scope_calls() == [FULL_MADRID_90, DAY_MADRID]
+    assert (result.children_detail, result.children_warning) == ("full", None)
+    madrid = next(c for c in result.children if c.name == "MADRID")
+    assert madrid.parties[0].previous_votes_pct == 41.77 and madrid.census == 2424110
+    assert result.count.started is True
+    assert result.source.api_endpoints[0].endswith(FULL_MADRID_90)
+
+
+def test_full_children_detail_falls_back_to_the_summary_map(api):
+    api.phase = 2
+    api.failures[FULL_MADRID_90] = html_error(403)
+    api.overrides[SUMMARY_MADRID_90] = read_fixture("scope_count_top_ganadores_last_seat_map30") | {
+        "scope": read_fixture("scope_night_top_ganadores_map30")["scope"]
+    }
+    api.overrides[DAY_MADRID] = read_fixture("scope_day_nacional_nomap")
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+        scope_id=MADRID_PROVINCE, children_level=90, children_detail="full", data_source="pro")))
+    assert api.scope_calls() == [FULL_MADRID_90, SUMMARY_MADRID_90, DAY_MADRID]
+    assert result.children_detail == "summary"
+    assert "403" in result.children_warning and "summary" in result.children_warning
+    assert result.children_warning in result.next_step
+    assert result.children[0].parties is None
+
+
+def test_party_delta_sort_needs_the_full_detail():
+    with pytest.raises(ValueError) as info:
+        GetScopeResultsInput(scope_id=SPAIN, children_level=30, children_party="PP", children_sort_by="party_delta_pct")
+    assert "children_detail='full'" in str(info.value)
+    with pytest.raises(ValueError):
+        GetScopeResultsInput(scope_id=SPAIN, children_detail="full")

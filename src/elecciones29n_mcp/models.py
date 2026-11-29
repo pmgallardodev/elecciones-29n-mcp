@@ -66,6 +66,7 @@ ChildSortKey = Literal[
     "total_votes",
     "leader_votes_pct",
     "party_votes_pct",
+    "party_delta_pct",
     "last_seat_votes_short",
 ]
 WinnerSortKey = Literal[
@@ -80,7 +81,10 @@ WinnerSortKey = Literal[
 SortOrder = Literal["asc", "desc"]
 # Sort keys whose natural order is ascending (alphabetical, closest last-seat races first).
 ASCENDING_SORT_KEYS = frozenset({"name", "last_seat_votes_short"})
-PARTY_SORT_KEYS = frozenset({"party_votes_pct"})
+PARTY_SORT_KEYS = frozenset({"party_votes_pct", "party_delta_pct"})
+# Sort keys that need the 2023 party figures of the full children route.
+FULL_DETAIL_SORT_KEYS = frozenset({"party_delta_pct"})
+ChildrenDetail = Literal["summary", "full"]
 
 _SORT_ORDER_DESCRIPTION = (
     "'asc' or 'desc'. Default: 'asc' for 'name' and 'last_seat_votes_short' (closest last-seat races "
@@ -223,12 +227,22 @@ class GetScopeResultsInput(_InputModel):
             "Optional order of the children (default: the website order). 'name'; 'turnout_pct' (night "
             "turnout, or the latest turnout update on election day); 'delta_turnout_pct' (change vs 2023); "
             "'census_counted_pct'; 'total_votes'; 'leader_votes_pct' (share of the leading candidacy); "
-            "'party_votes_pct' (share of 'children_party', which is then required); "
+            "'party_votes_pct' (share of 'children_party', which is then required); 'party_delta_pct' "
+            "(its change in points vs 2023: needs children_detail='full'); "
             "'last_seat_votes_short' (votes the challenger lacks for the last seat: counted Congreso provinces)."
         ),
     )
     children_order: Optional[SortOrder] = Field(default=None, description=_SORT_ORDER_DESCRIPTION)
     children_party: Optional[PartyQuery] = Field(default=None, description=_PARTY_DESCRIPTION)
+    children_detail: ChildrenDetail = Field(
+        default="summary",
+        description=(
+            "Night children data: 'summary' (default, the website map: top 3 candidacies per child, no 2023 "
+            "party figures) or 'full' (every candidacy of each child with its 2023 share and change, plus the "
+            "child census, polling stations counted and vote totals). 'full' is much larger: combine it with "
+            "children_party, children_sort_by and a small children_limit. On election day both read the day map."
+        ),
+    )
 
     @field_validator("children_level")
     @classmethod
@@ -241,10 +255,17 @@ class GetScopeResultsInput(_InputModel):
             name for name in ("children_sort_by", "children_order", "children_party")
             if getattr(self, name) is not None
         ]
+        if self.children_detail == "full":
+            used.append("children_detail='full'")
         if used and self.children_level is None:
             raise ValueError(f"{', '.join(used)} need 'children_level' (the level of the children to summarize).")
         if self.children_sort_by in PARTY_SORT_KEYS and self.children_party is None:
             raise ValueError(f"children_sort_by='{self.children_sort_by}' needs 'children_party' (e.g. 'PP').")
+        if self.children_sort_by in FULL_DETAIL_SORT_KEYS and self.children_detail != "full":
+            raise ValueError(
+                f"children_sort_by='{self.children_sort_by}' needs children_detail='full' (the summary map carries "
+                "no 2023 party figures)."
+            )
         return self
 
 
@@ -817,17 +838,33 @@ class PartyFocus(PartyInfo):
     )
 
 
-class ChildPartyResult(BaseModel):
-    """Figures of the requested candidacy in one territory."""
+class ChildPartyRow(BaseModel):
+    """Compact result of one candidacy in a child territory."""
 
-    code: str = Field(description="Code of the candidacy of the group that runs in this territory.")
+    code: str = Field(description="Code of the candidacy that runs in this territory.")
     acronym: Optional[str] = None
-    rank: Optional[int] = Field(
-        default=None, description="Position among the candidacies of the territory (seats, then votes); 1 = first."
-    )
     votes: Optional[int] = Field(default=None, description=_SENATE_VOTES_NOTE)
     votes_pct: Optional[float] = Field(default=None, description=_SENATE_VOTES_NOTE)
     seats: Optional[int] = None
+    previous_votes_pct: Optional[float] = Field(
+        default=None,
+        description=(
+            "2023 share of its 2023 counterpart (definitive count). Only with children_detail='full'; None for "
+            "a candidacy without a 2023 counterpart there and for the Senado."
+        ),
+    )
+    delta_votes_pct: Optional[float] = Field(
+        default=None, description="Change in points vs 'previous_votes_pct', as published (full detail only)."
+    )
+    delta_seats: Optional[int] = Field(default=None, description="Change in seats vs 2023 (full detail only).")
+
+
+class ChildPartyResult(ChildPartyRow):
+    """Figures of the requested candidacy in one territory."""
+
+    rank: Optional[int] = Field(
+        default=None, description="Position among the candidacies of the territory (seats, then votes); 1 = first."
+    )
 
 
 class ChildSummary(BaseModel):
@@ -903,6 +940,19 @@ class ChildSummary(BaseModel):
             "candidacies of each child: None there means the party is not among them (or has no figures yet)."
         ),
     )
+    polling_stations_counted: Optional[int] = Field(
+        default=None, description="Polling stations already counted (mesasEscrutadas), when the map supplies it."
+    )
+    totals: Optional[CountTotals] = Field(
+        default=None, description="Vote totals of the child (children_detail='full' only)."
+    )
+    parties: Optional[list[ChildPartyRow]] = Field(
+        default=None,
+        description=(
+            "Every candidacy with votes or seats in the child, best first (children_detail='full' only; "
+            "omitted when 'children_party' is given, see 'party_result')."
+        ),
+    )
 
 
 class ScopeResultsOutput(BaseModel):
@@ -923,6 +973,13 @@ class ScopeResultsOutput(BaseModel):
     children_order: Optional[SortOrder] = None
     children_party: Optional[PartyFocus] = Field(
         default=None, description="Candidacy followed in every child ('party_result'), as resolved from the request."
+    )
+    children_detail: Optional[ChildrenDetail] = Field(
+        default=None,
+        description="Children data actually returned: 'full' or 'summary' (also when 'full' could not be read).",
+    )
+    children_warning: Optional[str] = Field(
+        default=None, description="Set when the requested children detail could not be read and another was used."
     )
     children: list[ChildSummary] = Field(default_factory=list)
     count_published: bool = Field(

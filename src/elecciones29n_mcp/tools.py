@@ -117,6 +117,11 @@ def tally_sheet_path(mesa_code: str, chamber: Chamber) -> str:
     return f"{_SCOPE_DATA}/getImagen/{mesa_code}/{chamber.elec}"
 
 
+def full_children_path(scope_id: str, chamber: Chamber, level: int) -> str:
+    """Night data of a scope with every candidacy of each child (contract name getScopeDataWithMap)."""
+    return scope_data_path(scope_id, chamber, PHASE_MOMENT[2], level)
+
+
 def _is_summary_map(path: str) -> bool:
     """True for the night winners routes, which list only the top 3 candidacies of each child."""
     return "TopPartidosGanadores/" in path
@@ -729,12 +734,16 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     - params.children_limit (1-500, default 60): applied after the sort, so it keeps the top N.
     - params.children_sort_by (optional): 'name', 'turnout_pct', 'delta_turnout_pct',
       'census_counted_pct', 'total_votes', 'leader_votes_pct', 'party_votes_pct' (needs
-      children_party) or 'last_seat_votes_short' (counted Congreso provinces). Children without the
+      children_party), 'party_delta_pct' (needs children_party and children_detail='full') or
+      'last_seat_votes_short' (counted Congreso provinces). Children without the
       value come last; a key no child has yet is an error that says when it is published.
     - params.children_order ('asc' | 'desc'): default 'asc' for 'name' and 'last_seat_votes_short'
       (closest last-seat races first), 'desc' otherwise.
     - params.children_party (optional): code, acronym or name words of a candidacy ('PP', 'PSOE').
       It is resolved to its group (agrupación), so regional brands count (PSOE includes PSC).
+    - params.children_detail ('summary' default | 'full'): at night, 'full' reads every candidacy of
+      each child with its 2023 share and change, plus census, polling stations counted and totals.
+      It is several times larger: combine it with children_party and a small children_limit.
 
     WHAT IT RETURNS:
     - scope: name, official territory code, level, census, polling stations, parents and child_levels.
@@ -770,6 +779,13 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       the top 3 candidacies of each child, so null there means 'not among them', not zero.
     - children_sort_by / children_order / children_party: the order applied and the resolved
       candidacy (its 'codes' are every candidacy of its group).
+    - children_detail / children_warning: the detail returned. With 'full' each child adds
+      'polling_stations_counted', 'totals' and 'parties' (code, acronym, votes, votes_pct, seats,
+      previous_votes_pct, delta_votes_pct, delta_seats; replaced by 'party_result' with the same
+      2023 fields when children_party is given). Full rows carry no website winner marker:
+      'leader_basis' is 'inferred_leader' or 'tie' (two best rows sharing the most seats, the
+      website rule). If the full route cannot be read the summary map is returned,
+      'children_detail' is 'summary' and 'children_warning' says why.
     - website_shows_count: the website 'showEscrutinio' flag; when false the count is returned
       but 'count_published' stays false: do not present it as published.
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
@@ -802,18 +818,22 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     chamber = CHAMBERS[params.chamber]
     focus = await _party_focus(config, chamber, params.children_party)
     ttl = _scope_ttl(config)
+    fallback_path = None
     if params.children_level is not None:
         # The website reads the night data of a scope with its children from the winners route.
         night_path = winners_path(params.scope_id, chamber, params.children_level)
+        if params.children_detail == "full":
+            night_path, fallback_path = full_children_path(params.scope_id, chamber, params.children_level), night_path
     else:
         night_path = scope_data_path(params.scope_id, chamber, PHASE_MOMENT[2])
     parties = None
     lagging = False
     payload = None
+    children_warning = None
     if _night_probe_due(phase):
         # The configuration can lag behind the count: read the night data too and use it only
         # when the selected source shows positive current count figures.
-        probed = await _probe(night_path, ttl)
+        probed, probed_path, probed_warning = await _night_read(night_path, fallback_path, ttl, best_effort=True)
         probed_scope = probed.get("scope") if isinstance(probed, dict) else None
         if isinstance(probed_scope, dict):
             parties = await _load_parties(config)
@@ -824,7 +844,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             shown = probed_scope.get("showEscrutinio") is not False
             if probed_count is not None and probed_count.started and shown:
                 lagging = True
-                payload = probed
+                payload, night_path, children_warning = probed, probed_path, probed_warning
     counting = phase == 2 or lagging
     if counting:
         path = night_path
@@ -833,7 +853,10 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         path = scope_data_path(params.scope_id, CHAMBERS["congreso"], PHASE_MOMENT[phase], params.children_level)
     if payload is None:
         try:
-            payload = await _fetch(path, ttl)
+            if counting:
+                payload, path, children_warning = await _night_read(night_path, fallback_path, ttl)
+            else:
+                payload = await _fetch(path, ttl)
         except ToolError as e:
             forbidden = isinstance(e.__cause__, httpx.HTTPStatusError) and e.__cause__.response.status_code == 403
             if forbidden and to_int(node.get("l")) == LOCAL_LEVEL:
@@ -886,13 +909,16 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
 
     children = []
     children_total = None
+    children_detail = None
     children_level: Optional[LevelInfo] = None
     if params.children_level is not None:
         children_level = index.level_info(params.children_level)
         if not isinstance(payload.get("mapa"), list):
             raise _unexpected_shape("the child territories of this scope")
+        children_detail = "full" if counting and not _is_summary_map(path) else "summary"
         all_children = build_children(
-            payload.get("mapa"), source, parties, chamber.elec, index, party_codes=focus.codes if focus else None
+            payload.get("mapa"), source, parties, chamber.elec, index, party_codes=focus.codes if focus else None,
+            full=children_detail == "full",
         )
         all_children = _sorted(all_children, sort_children, params.children_sort_by, params.children_order)
         children_total = len(all_children)
@@ -962,6 +988,13 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
                 "candidacy and never call a candidacy new because its 'previous' is null."
             )
     if params.children_level is not None:
+        if children_warning:
+            steps.append(children_warning)
+        elif children_detail == "full" and focus is None:
+            steps.append(
+                "Each child lists every candidacy ('parties') with its 2023 share and change: pass children_party "
+                "to keep one candidacy and a small children_limit to keep the answer short."
+            )
         steps.append("Use the scope_id of any child to drill down.")
         party_note = _party_note(focus, "child", summary_map=counting and _is_summary_map(path))
         if party_note:
@@ -1005,6 +1038,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             if params.children_sort_by is not None else None
         ),
         children_party=focus,
+        children_detail=children_detail,
+        children_warning=children_warning,
         children=children,
         count_published=count_published,
         website_shows_count=shows_count,
@@ -1020,13 +1055,43 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     )
 
 
+def _failure_class(error: ToolError) -> str:
+    """Short class of a tool error (e.g. "Error 403", "Network error (ConnectError)")."""
+    return str(error).split(":", 1)[0].strip()[:80] or type(error).__name__
+
+
+async def _night_read(
+    path: str, fallback: Optional[str], ttl: float, best_effort: bool = False
+) -> tuple[Any, str, Optional[str]]:
+    """(payload, path read, warning) of the night data, falling back from the full children route.
+
+    The website itself never reads the full children route at night, so it may be refused or
+    slow under load: on any failure the summary map ('fallback') is read instead and the
+    warning says so. With 'best_effort' a failure of the last route gives a None payload.
+    """
+    warning = None
+    if fallback is not None:
+        try:
+            return await _fetch(path, ttl), path, None
+        except ToolError as e:
+            warning = (
+                f"The full children data could not be read now ({_failure_class(e)}): the summary map is returned "
+                "instead (top 3 candidacies per child, no 2023 party figures). Try children_detail='full' again "
+                "in a few minutes."
+            )
+            path = fallback
+    if best_effort:
+        return await _probe(path, ttl), path, warning
+    return await _fetch(path, ttl), path, warning
+
+
 async def _day_snapshot(day_path: str, ttl: float) -> tuple[Optional[dict], Optional[str]]:
     """(scope of the Congreso day data, None) or (None, short reason) if it cannot be read."""
     try:
         payload = await _fetch(day_path, ttl)
     except ToolError as e:
         # Keep the failure class (e.g. "Error 403", "Error 503", "Network error (ConnectError)").
-        return None, str(e).split(":", 1)[0].strip()[:80] or type(e).__name__
+        return None, _failure_class(e)
     scope = payload.get("scope") if isinstance(payload, dict) else None
     if not isinstance(scope, dict):
         return None, "no scope in the answer"

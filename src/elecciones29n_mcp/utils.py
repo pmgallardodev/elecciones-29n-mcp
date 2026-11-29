@@ -21,6 +21,7 @@ from .models import (
     ASCENDING_SORT_KEYS,
     CandidateResult,
     ChildPartyResult,
+    ChildPartyRow,
     ChildSummary,
     ConstitutionInfo,
     CountInfo,
@@ -997,28 +998,66 @@ def _child_identity(item: dict, index: NomenclatorIndex) -> dict:
     }
 
 
+def _child_party_fields(
+    row: dict, source: str, parties: PartyCatalog, elec: int, started: bool, with_previous: bool
+) -> dict:
+    """Compact figures of one candidacy row of a map entry, with its 2023 pair when asked."""
+    per_candidate = votes_per_candidate(None, elec)
+    code = str(row.get("codigo")).strip()
+    info = parties.get(elec, CURRENT_CALL, code)
+    votes = None if per_candidate else _num(row.get("votos"), source)
+    votes_pct = None if per_candidate else _pct(row.get("porcentaje"), source)
+    seats = _num(row.get("cargos"), source)
+    fields = {
+        "code": code,
+        "acronym": info.acronym if info else None,
+        "votes": votes,
+        "votes_pct": votes_pct,
+        "seats": seats,
+    }
+    if with_previous:
+        previous = _party_comparison(
+            row.get("partidosEnfrentamiento"), source, parties, elec, started, (votes, votes_pct, seats), per_candidate
+        )
+        if previous is not None:
+            fields.update(
+                previous_votes_pct=previous.votes_pct,
+                delta_votes_pct=previous.delta_votes_pct,
+                delta_seats=previous.delta_seats,
+            )
+    return fields
+
+
 def _party_result(
-    rows: list[dict], codes: Optional[Collection[str]], source: str, parties: PartyCatalog, elec: int
+    rows: list[dict],
+    codes: Optional[Collection[str]],
+    source: str,
+    parties: PartyCatalog,
+    elec: int,
+    started: bool = False,
+    with_previous: bool = False,
 ) -> Optional[ChildPartyResult]:
     """Figures of the first ranked row of a candidacy group ('codes') among 'rows', or None."""
     if not codes:
         return None
     wanted = {str(c) for c in codes}
-    per_candidate = votes_per_candidate(None, elec)
     for rank, row in enumerate(rows, start=1):
-        code = str(row.get("codigo")).strip()
-        if code not in wanted:
-            continue
-        info = parties.get(elec, CURRENT_CALL, code)
-        return ChildPartyResult(
-            code=code,
-            acronym=info.acronym if info else None,
-            rank=rank,
-            votes=None if per_candidate else _num(row.get("votos"), source),
-            votes_pct=None if per_candidate else _pct(row.get("porcentaje"), source),
-            seats=_num(row.get("cargos"), source),
-        )
+        if str(row.get("codigo")).strip() in wanted:
+            return ChildPartyResult(
+                **_child_party_fields(row, source, parties, elec, started, with_previous), rank=rank
+            )
     return None
+
+
+def _child_party_rows(
+    rows: list[dict], source: str, parties: PartyCatalog, elec: int, started: bool
+) -> list[ChildPartyRow]:
+    """Every ranked candidacy row of a full map entry with its 2023 pair (unknown 9999 rows skipped)."""
+    return [
+        ChildPartyRow(**_child_party_fields(row, source, parties, elec, started, with_previous=True))
+        for row in rows
+        if not (str(row.get("codigo")).strip() == UNKNOWN_ROW_CODE and parties.get(elec, CURRENT_CALL, UNKNOWN_ROW_CODE) is None)
+    ]
 
 
 def _map_last_seat(
@@ -1037,11 +1076,15 @@ def build_children(
     elec: int,
     index: NomenclatorIndex,
     party_codes: Optional[Collection[str]] = None,
+    full: bool = False,
 ) -> list[ChildSummary]:
     """Compact summaries of the child territories of a scope ('mapa' list).
 
     With 'party_codes' (a candidacy group, see 'PartyCatalog.resolve_group') every child also
     carries the figures of that candidacy ('party_result'), when its rows include it.
+    With 'full' the map is the full children route (every candidacy with its 2023 pair): each
+    child also carries its vote totals and every candidacy ('parties', only without
+    'party_codes'), and its leader is decided from complete rows (see '_is_tie').
     """
     children = []
     for item in mapa or []:
@@ -1052,7 +1095,10 @@ def build_children(
         latest = turnout.latest_published if turnout else None
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
         census_pct, stations_pct, started = _count_progress(escrutinio, source)
-        decision = _winner_decision(escrutinio, source, parties, elec, started) if escrutinio else None
+        decision = (
+            _winner_decision(escrutinio, source, parties, elec, started, complete_rows=full) if escrutinio else None
+        )
+        ranked = _ranked_rows(escrutinio.get("partidos"), source)
         previous_pct = provisional_pct = delta_pct = None
         if latest is not None and latest.previous is not None:
             # Day maps: 2023 turnout at the same time of day.
@@ -1085,8 +1131,11 @@ def build_children(
                 leading_party=decision.winner if decision else None,
                 leader_basis=decision.basis if decision else None,
                 last_seat=_map_last_seat(escrutinio, source, parties, elec, started),
-                party_result=_party_result(
-                    _ranked_rows(escrutinio.get("partidos"), source), party_codes, source, parties, elec
+                party_result=_party_result(ranked, party_codes, source, parties, elec, started, with_previous=full),
+                polling_stations_counted=_num(escrutinio.get("mesasEscrutadas"), source),
+                totals=CountTotals(**_totals(escrutinio, source)) if full and escrutinio else None,
+                parties=(
+                    _child_party_rows(ranked, source, parties, elec, started) if full and not party_codes else None
                 ),
             )
         )
@@ -1118,14 +1167,18 @@ def _official_winner_code(value: Any, source: str) -> Optional[str]:
     return code if is_current_party_code(code) else None
 
 
-def _is_tie(escrutinio: dict, rows: list[dict], source: str) -> tuple[bool, Optional[int], Optional[int]]:
+def _is_tie(
+    escrutinio: dict, rows: list[dict], source: str, complete_rows: bool = False
+) -> tuple[bool, Optional[int], Optional[int]]:
     """(tie for first place, candidacies tied in votes, candidacies tied in seats) of a map entry.
 
     The website declares a tie by seats, as the live maps show: 'numParEmpatadosCargos' is
     the number of candidacies sharing the most seats (1 when a single party wins). Senate
     constituencies carry no counters; there the placeholder winner marker ('0') with the two
     best rows level in seats is the tie signal. Two best rows equal in seats and votes are
-    also a tie. 'numParEmpatadosVotos' alone never declares one.
+    also a tie. 'numParEmpatadosVotos' alone never declares one. Complete rows without the
+    counter (full children route) apply the website rule directly: the two best rows share the
+    most seats (more than 0).
     """
     tied_votes = to_int(pick(escrutinio.get("numParEmpatadosVotos"), source)) or None
     tied_seats = to_int(pick(escrutinio.get("numParEmpatadosCargos"), source)) or None
@@ -1136,6 +1189,8 @@ def _is_tie(escrutinio: dict, rows: list[dict], source: str) -> tuple[bool, Opti
     marker = _winner_marker_code(escrutinio.get("partidoGanador"), source)
     placeholder_marker = marker is not None and not is_current_party_code(marker)
     tie = (tied_seats or 0) >= 2 or level("cargos", "votos") or (placeholder_marker and level("cargos"))
+    if complete_rows and "numParEmpatadosCargos" not in escrutinio and rows:
+        tie = tie or (level("cargos") and (_num(rows[0].get("cargos"), source) or 0) > 0)
     return tie, tied_votes, tied_seats
 
 
@@ -1150,14 +1205,14 @@ class _WinnerDecision:
 
 
 def _winner_decision(
-    escrutinio: dict, source: str, parties: PartyCatalog, elec: int, started: bool
+    escrutinio: dict, source: str, parties: PartyCatalog, elec: int, started: bool, complete_rows: bool = False
 ) -> _WinnerDecision:
     """Winner of one map entry, shared by the winners map and the children summaries."""
     rows = _ranked_rows(escrutinio.get("partidos"), source)
     # Map entries carry no 'flagVotaCandidato': the chamber decides (Senate votes are per candidate).
     per_candidate = votes_per_candidate(None, elec)
     official = inferred = None
-    tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source)
+    tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source, complete_rows)
     if started:
         code = _official_winner_code(escrutinio.get("partidoGanador"), source)
         if code is not None:
@@ -1254,6 +1309,7 @@ CHILD_SORT_VALUES: dict[str, Callable[[ChildSummary], Any]] = {
     "total_votes": lambda c: c.total_votes,
     "leader_votes_pct": lambda c: c.leading_party.votes_pct if c.leading_party is not None else None,
     "party_votes_pct": _party_pct,
+    "party_delta_pct": lambda c: c.party_result.delta_votes_pct if c.party_result is not None else None,
     "last_seat_votes_short": _last_seat_short,
 }
 
@@ -1279,6 +1335,9 @@ SORT_VALUE_HINTS = {
     "party_votes_pct": (
         "the party has no figures in any territory: the night summary map lists only the top 3 candidacies of "
         "each territory, and the Senado publishes no party votes"
+    ),
+    "party_delta_pct": (
+        "the change vs 2023 needs children_detail='full' and a 2023 counterpart of the party in some territory"
     ),
     "last_seat_votes_short": "only counted Congreso provinces (constituencies) publish the last-seat duel",
 }

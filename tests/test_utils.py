@@ -883,3 +883,60 @@ def test_winners_sort_by_winner_share_and_seats(load_fixture, congreso, full_par
     winners = build_winners(mapa, "pro", full_parties, 2, congreso)
     assert [w.name for w in sort_winners(winners, "winner_votes_pct")] == ["A CORUÑA", "ALBACETE", "ARABA/ÁLAVA"]
     assert [w.name for w in sort_winners(winners, "winner_seats", "asc")][0] in {"ALBACETE", "ARABA/ÁLAVA"}
+
+
+# ---------------------------------------------------------------------------
+# Full children (getScopeData .../1/1/{level}): every party with its 2023 pair
+# ---------------------------------------------------------------------------
+
+
+def full_children(load_fixture, congreso, catalog, **kwargs):
+    mapa = load_fixture("scope_count_full_children_map90")["mapa"]
+    return {c.name: c for c in build_children(mapa, "pro", catalog, 2, congreso, full=True, **kwargs)}
+
+
+def test_full_children_carry_census_totals_and_every_party_with_2023(load_fixture, congreso, full_parties):
+    madrid = full_children(load_fixture, congreso, full_parties)["MADRID"]
+    assert (madrid.census, madrid.polling_stations, madrid.polling_stations_counted) == (2424110, 3635, 1452)
+    assert (madrid.totals.valid_votes, madrid.totals.total_votes) == (723652, madrid.total_votes)
+    pp = madrid.parties[0]
+    # 2023 share from the definitive count; the change as published by the website.
+    assert (pp.code, pp.acronym, pp.votes, pp.votes_pct, pp.seats) == ("7", "PP", 300772, 41.56, 0)
+    assert (pp.previous_votes_pct, pp.delta_votes_pct, pp.delta_seats) == (41.77, -0.21, 0)
+    psoe = madrid.parties[1]
+    assert (psoe.code, psoe.previous_votes_pct, psoe.delta_votes_pct) == ("1", 27.33, -1.75)
+    # A candidacy without a 2023 counterpart has no 2023 figures, never zero.
+    new = next(p for p in madrid.parties if p.code == "13")
+    assert (new.previous_votes_pct, new.delta_votes_pct) == (None, None)
+    assert [p.votes for p in madrid.parties] == sorted((p.votes for p in madrid.parties), reverse=True)
+    assert (madrid.leader_basis, madrid.leading_party.code) == ("inferred_leader", "7")
+    # The summary map keeps its compact shape.
+    summary = build_children(load_fixture("scope_count_top_ganadores_last_seat_map30")["mapa"], "pro",
+                             full_parties, 2, congreso)
+    assert (summary[0].parties, summary[0].totals) == (None, None)
+
+
+def test_full_children_with_a_party_keep_only_that_party_with_its_2023_figures(load_fixture, congreso, full_parties):
+    codes = full_parties.resolve_group(2, "11-26", "PSOE").codes
+    madrid = full_children(load_fixture, congreso, full_parties, party_codes=codes)["MADRID"]
+    assert madrid.parties is None
+    result = madrid.party_result
+    assert (result.code, result.rank, result.votes, result.votes_pct) == ("1", 2, 185139, 25.58)
+    assert (result.previous_votes_pct, result.delta_votes_pct, result.delta_seats) == (27.33, -1.75, 0)
+    ordered = sort_children(list(full_children(load_fixture, congreso, full_parties, party_codes=codes).values()),
+                            "party_delta_pct")
+    assert [c.party_result.delta_votes_pct for c in ordered] == sorted(
+        (c.party_result.delta_votes_pct for c in ordered), reverse=True
+    )
+
+
+def test_full_rows_declare_a_tie_by_seats_like_the_website(load_fixture, congreso, full_parties):
+    # Full rows carry no tie counters: the website rule (most seats shared by 2+ candidacies) applies.
+    payload = load_fixture("scope_count_full_children_map90")
+    rows = payload["mapa"][3]["escrutinio"]["partidos"]
+    rows[0]["cargos"] = {"pro": 3, "def": 3}
+    rows[1]["cargos"] = {"pro": 3, "def": 3}
+    madrid = build_children(payload["mapa"], "pro", full_parties, 2, congreso, full=True)[3]
+    assert (madrid.leader_basis, madrid.leading_party) == ("tie", None)
+    # Without seats (municipalities) the leader is the candidacy with most votes.
+    assert full_children(load_fixture, congreso, full_parties)["AJALVIR"].leader_basis == "inferred_leader"
