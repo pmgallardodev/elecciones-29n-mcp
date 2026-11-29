@@ -141,6 +141,14 @@ In the snippets below, replace `/path/to/elecciones29n-mcp` with the absolute pa
 | Claude Code | `claude mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | Codex (OpenAI) | `codex mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
 | VS Code | `code --add-mcp '{"name":"elecciones29n","command":"uv","args":["run","--directory","/path/to/elecciones29n-mcp","elecciones29n-mcp"]}'` |
+| Gemini CLI | `gemini mcp add -s user elecciones29n uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Qwen Code | `qwen mcp add elecciones29n uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| GitHub Copilot CLI | `copilot mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Grok Build (xAI) | `grok mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| OpenCode | `opencode mcp add --global elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+| Amp | `amp mcp add elecciones29n -- uv run --directory /path/to/elecciones29n-mcp elecciones29n-mcp` |
+
+Grok Build also loads the servers in `~/.claude.json`, `.cursor/mcp.json` and `.mcp.json`, so it needs no extra step if the server is already set up for Claude Code or Cursor.
 
 #### Clients with a JSON file
 
@@ -162,9 +170,11 @@ Most clients read the same block. Paste it into the file for your client and res
 | Claude Desktop (macOS) | `~/Library/Application Support/Claude/claude_desktop_config.json` |
 | Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Claude Desktop (Microsoft Store) | `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json` |
-| Cursor | `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project) |
+| Cursor (editor and CLI) | `~/.cursor/mcp.json` (global) or `.cursor/mcp.json` (project) |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | Gemini CLI | `~/.gemini/settings.json` |
+| Kiro | `~/.kiro/settings/mcp.json` (user) or `.kiro/settings/mcp.json` (workspace) |
+| Antigravity | `~/.gemini/config/mcp_config.json` (global) or `.agents/mcp_config.json` (workspace) |
 | Cline, LM Studio and others | The client's MCP settings file (same `mcpServers` block) |
 
 Some clients use a different format:
@@ -193,6 +203,88 @@ Some clients use a different format:
 [mcp_servers.elecciones29n]
 command = "uv"
 args = ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
+```
+
+</details>
+
+<details>
+<summary>OpenCode (<code>opencode.json</code>): key <code>mcp.servers</code>, <code>type: "local"</code> and <code>command</code> as a list</summary>
+
+```json
+{
+	"$schema": "https://opencode.ai/config.json",
+	"mcp": {
+		"servers": {
+			"elecciones29n": {
+				"type": "local",
+				"command": ["uv", "run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
+			}
+		}
+	}
+}
+```
+
+</details>
+
+<details>
+<summary>Muse Code (<code>~/.config/muse/settings.json</code>): key <code>mcp_servers</code> with <code>transport</code> and <code>schema_version</code></summary>
+
+The file must include `"schema_version": 1`; if it already exists, add only the `mcp_servers` entry.
+
+```json
+{
+	"schema_version": 1,
+	"mcp_servers": {
+		"elecciones29n": {
+			"transport": "stdio",
+			"command": "uv",
+			"args": ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
+		}
+	}
+}
+```
+
+</details>
+
+<details>
+<summary>Zed (settings file, <code>zed: open settings file</code>): key <code>context_servers</code></summary>
+
+```json
+{
+	"context_servers": {
+		"elecciones29n": {
+			"command": "uv",
+			"args": ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
+		}
+	}
+}
+```
+
+</details>
+
+<details>
+<summary>Goose (<code>~/.config/goose/config.yaml</code>): YAML under <code>extensions</code></summary>
+
+```yaml
+extensions:
+  elecciones29n:
+    name: elecciones29n
+    cmd: uv
+    args: ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
+    enabled: true
+    type: stdio
+    timeout: 300
+```
+
+</details>
+
+<details>
+<summary>Crush (<code>~/.config/crush/crushrc</code>): <code>mcp add</code> command</summary>
+
+`--args` is repeated once per argument.
+
+```bash
+mcp add elecciones29n --command uv --args run --args --directory --args /path/to/elecciones29n-mcp --args elecciones29n-mcp
 ```
 
 </details>
