@@ -31,6 +31,9 @@ from .models import (
     PartyInfo,
     PartyResult,
     PollingStation,
+    PreviousCallCandidacy,
+    PreviousCallCandidate,
+    PreviousCallTable,
     PreviousCount,
     PreviousTurnout,
     ScopeRef,
@@ -722,6 +725,63 @@ def _last_seat(
     )
 
 
+def _previous_call_note(call: str) -> str:
+    return (
+        f"The {call} Senate count as its own table, as the official website shows it: no official pairing of "
+        f"{call} and 29N Senate candidacies exists, so no change is computed and these rows are not comparable. "
+        f"Codes are {call} codes: never match them with 29N candidacies by code, group or name."
+    )
+
+
+def _previous_call_table(entry: dict, parties: PartyCatalog, elec: int) -> Optional[PreviousCallTable]:
+    """Whole previous-call count of a Senate territory: seats per candidacy, votes per candidate.
+
+    Read from the definitive count ('baseline'), never paired with the current candidacies.
+    """
+    call = str(entry.get("convocatoria") or PREVIOUS_CALL)
+    candidacies = []
+    for item in entry.get("partidos") or []:
+        if not isinstance(item, dict) or not is_current_party_code(item.get("codigo")):
+            continue
+        code = str(item.get("codigo")).strip()
+        if code == UNKNOWN_ROW_CODE and parties.get(elec, call, code) is None:
+            continue
+        seats = _num(item.get("cargos"), BASELINE_SOURCE)
+        row = PreviousCallCandidacy(**_party_fields(parties, elec, call, code), seats=seats)
+        candidacies.append((_sort_key(None, seats, item.get("orden")), row))
+    candidacies.sort(key=lambda pair: pair[0])
+    candidates = []
+    for item in entry.get("candidaturas") or []:
+        if not isinstance(item, dict):
+            continue
+        party_code = (item.get("partido") or {}).get("codigo")
+        info = parties.get(elec, call, party_code)
+        votes = _num(item.get("votos"), BASELINE_SOURCE)
+        cargo = item.get("cargo")
+        candidate = PreviousCallCandidate(
+            code=item.get("codigo"),
+            name=_candidate_name(item),
+            party_code=str(party_code) if party_code is not None else None,
+            party_acronym=info.acronym if info else None,
+            votes=votes,
+            votes_pct=_pct(item.get("porcentaje"), BASELINE_SOURCE),
+            elected=cargo if isinstance(cargo, bool) else None,
+            ballot_order=to_int(item.get("orden")),
+        )
+        candidates.append(((-(votes or 0), candidate.party_code or "", candidate.ballot_order or 0), candidate))
+    candidates.sort(key=lambda pair: pair[0])
+    if not candidacies and not candidates:
+        return None
+    return PreviousCallTable(
+        call=call,
+        note=_previous_call_note(call),
+        baseline_source=BASELINE_SOURCE,
+        seats_at_stake=_num(entry.get("cargos"), BASELINE_SOURCE),
+        candidacies=[row for _, row in candidacies],
+        candidates=[row for _, row in candidates],
+    )
+
+
 def build_count(
     escrutinio: Any,
     previous: Any,
@@ -817,6 +877,8 @@ def build_count(
             baseline_source=BASELINE_SOURCE,
             provisional_turnout_pct=_pct(previous_entry.get("participacion"), "pro"),
         )
+    # The Senate has no official pairing with 2023: the website shows the whole 2023 call apart.
+    previous_call = _previous_call_table(previous_entry, parties, elec) if per_candidate and previous_entry else None
     change = None
     if started and nested is not None and isinstance(nested.get("delta"), dict):
         change = CountTotals(**_totals(nested["delta"], source))
@@ -839,6 +901,7 @@ def build_count(
         # 2023 candidacies do not run again; the Senado payloads pair none.
         withdrawn_previous=orphans if paired else [],
         previous_unpaired=[] if paired else orphans,
+        previous_call=previous_call,
         last_seat=_last_seat(escrutinio, source, parties, elec, per_candidate) if started else None,
     )
 

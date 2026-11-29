@@ -765,3 +765,45 @@ def test_night_children_compare_their_turnout_with_2023(load_fixture, congreso, 
 def test_day_children_report_the_turnout_change_at_the_same_time(load_fixture, congreso, parties):
     first = build_children(load_fixture("scope_day_provincia_map90")["mapa"], "pro", parties, 2, congreso)[0]
     assert (first.latest_turnout_pct, first.previous_turnout_pct, first.delta_turnout_pct) == (53.7, 53.96, -0.26)
+
+
+# ---------------------------------------------------------------------------
+# Senate: the 2023 call as its own, non-comparable table (live samples of 2026-11-29)
+# ---------------------------------------------------------------------------
+
+
+def test_senate_previous_call_is_its_own_non_comparable_table(load_fixture, parties):
+    # The website switches the Senate view to the whole 2023 call ('browse'): no official pairing
+    # between 2023 and 29N Senate candidacies exists, so nothing is compared row by row.
+    scope = load_fixture("scope_count_senado_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3,
+                        candidate_vote_flag=True)
+    table = count.previous_call
+    assert (table.call, table.comparable, table.seats_at_stake, table.baseline_source) == ("07-23", False, 4, "def")
+    assert "pairing" in table.note
+    assert [(c.code, c.seats) for c in table.candidacies] == [("5", 3), ("2", 1), ("15", 0), ("6", 0)]
+    first = table.candidates[0]
+    assert (first.name, first.party_code, first.votes, first.votes_pct, first.elected, first.ballot_order) == (
+        "Pedro Rollán Ojeda", "5", 1505318, 42.11, True, 1
+    )
+    assert [c.elected for c in table.candidates] == [True, True, True, True, False]
+    assert [c.votes for c in table.candidates] == sorted((c.votes for c in table.candidates), reverse=True)
+    # The 2023 baseline is the definitive count whatever the current source.
+    definitive = build_count(scope["escrutinio"], scope["escrutinioAnt"], "def", parties, elec=3,
+                             candidate_vote_flag=True)
+    assert definitive.previous_call == table
+    # No 29N Senate candidacy is paired with 2023.
+    assert all(p.previous is None for p in count.parties)
+
+
+def test_senate_national_previous_call_lists_seats_per_candidacy(load_fixture, parties):
+    scope = load_fixture("scope_count_senado_nacional_nomap")["scope"]
+    table = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3).previous_call
+    assert table.seats_at_stake == 208 and table.candidates == []
+    assert [(c.code, c.seats) for c in table.candidacies[:4]] == [("5", 120), ("2", 72), ("95", 7), ("75", 4)]
+    assert len(table.candidacies) == 56
+
+
+def test_congreso_has_no_separate_previous_call_table(load_fixture, parties):
+    scope = load_fixture("scope_count_congreso_provincia_nomap")["scope"]
+    assert build_count(scope["escrutinio"], scope.get("escrutinioAnt"), "pro", parties, elec=2).previous_call is None

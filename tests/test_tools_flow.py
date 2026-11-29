@@ -966,6 +966,17 @@ def test_senate_count_reports_seats_per_party_and_votes_per_candidate(api):
     assert "Report votes, percentages and seats from 'count.parties'" not in result.next_step
 
 
+def test_senate_count_points_to_the_separate_2023_table_and_never_calls_candidacies_new(api):
+    api.phase = 2
+    night_path = f"{SCOPE_DATA}/getScopeData/{MADRID_PROVINCE}/2/3/1/0"
+    api.overrides[night_path] = read_fixture("scope_count_senado_provincia_nomap")
+    result = run(tools.elecciones29n_get_scope_results(
+        GetScopeResultsInput(scope_id=MADRID_PROVINCE, chamber="senado", data_source="pro")))
+    assert result.count.previous_call.comparable is False
+    assert "count.previous_call" in result.next_step and "not comparable" in result.next_step
+    assert "never call" in result.next_step
+
+
 def test_winners_map_entries_carry_the_last_seat_duel(api):
     api.phase = 2
     api.overrides[WINNERS_SPAIN_30] = read_fixture("scope_count_top_ganadores_last_seat_map30")

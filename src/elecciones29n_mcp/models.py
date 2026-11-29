@@ -510,7 +510,14 @@ class PartyResult(PartyInfo):
     votes: Optional[int] = Field(default=None, description=_SENATE_VOTES_NOTE)
     votes_pct: Optional[float] = Field(default=None, description=_SENATE_VOTES_NOTE)
     seats: Optional[int] = None
-    previous: Optional[PartyComparison] = None
+    previous: Optional[PartyComparison] = Field(
+        default=None,
+        description=(
+            "2023 counterpart given by the payload and the change. Always None for the Senado: no official "
+            "pairing of 2023 and 29N Senate candidacies exists, so None there means not comparable (see "
+            "'previous_call'), never a new candidacy."
+        ),
+    )
 
 
 class CandidateResult(BaseModel):
@@ -527,6 +534,45 @@ class CandidateResult(BaseModel):
         description="Elected senator for the selected source; None until that source has started counting.",
     )
     ballot_order: Optional[int] = None
+
+
+class PreviousCallCandidacy(PartyInfo):
+    """Seats won by one candidacy of the previous call (its own code and catalog entry of that call)."""
+
+    seats: Optional[int] = None
+
+
+class PreviousCallCandidate(BaseModel):
+    """A Senate candidate of the previous call."""
+
+    code: Optional[str] = None
+    name: str
+    party_code: Optional[str] = Field(default=None, description="Code of the candidacy in the previous call.")
+    party_acronym: Optional[str] = None
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    elected: Optional[bool] = Field(default=None, description="Elected senator in the previous call.")
+    ballot_order: Optional[int] = None
+
+
+class PreviousCallTable(BaseModel):
+    """The whole previous-call count of a territory as its own table (Senado), as the website shows it."""
+
+    call: str = Field(description="Previous election call code (MM-YY).")
+    comparable: Literal[False] = Field(
+        default=False,
+        description="Always false: these rows are not paired with the 29N candidacies; compute no changes.",
+    )
+    note: str
+    baseline_source: str = Field(default="def", description="Data source of these figures ('def', definitive).")
+    seats_at_stake: Optional[int] = None
+    candidacies: list[PreviousCallCandidacy] = Field(
+        default_factory=list, description="Candidacies of that call by seats won (codes of that call)."
+    )
+    candidates: list[PreviousCallCandidate] = Field(
+        default_factory=list,
+        description="Candidates of that call by votes, with the elected flag (constituencies only).",
+    )
 
 
 class CountTotals(BaseModel):
@@ -646,7 +692,16 @@ class CountInfo(CountTotals):
         default_factory=list,
         description=(
             "Previous-election candidacies of a payload that pairs no current candidacy with 2023 (Senado): "
-            "their 2023 figures, without deltas. They are not known to be withdrawn; do not match them by name."
+            "their 2023 seats, without deltas. They are not known to be withdrawn; do not match them by name. "
+            "Kept for compatibility: 'previous_call' is the full 2023 table."
+        ),
+    )
+    previous_call: Optional[PreviousCallTable] = Field(
+        default=None,
+        description=(
+            "Senado only: the whole 2023 count of the territory as a separate table ('comparable' false), "
+            "with seats per 2023 candidacy and votes per 2023 candidate. Present it apart; never pair it "
+            "with the 29N candidacies."
         ),
     )
     last_seat: Optional[LastSeat] = Field(

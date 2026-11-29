@@ -92,10 +92,12 @@ usan el origen elegido. Cada referencia lleva `baseline_source: "def"`; las de p
 `provisional_turnout_pct`, la cifra de la noche electoral de 2023, que es la comparable con la
 participación provisional de esta noche (la definitiva incluye el voto exterior). Cuando varias
 candidaturas de 2023 corresponden a una del 29N, sus cifras se suman (`codes` las enumera); las
-candidaturas que no vuelven a presentarse no tienen diferencias (`withdrawn_previous`). Los datos del
-Senado no emparejan ninguna candidatura del 29N con su equivalente de 2023, así que sus candidaturas de
-2023 aparecen en `previous_unpaired` (cifras de 2023, sin diferencias y sin constancia de que se hayan
-retirado): no deben emparejarse por nombre. Se ignora la fila con código `9999` que no corresponde a
+candidaturas que no vuelven a presentarse no tienen diferencias (`withdrawn_previous`). No existe un
+emparejamiento oficial entre las candidaturas del Senado de 2023 y las del 29N: el `previous` de una
+candidatura del Senado es siempre `null` (no comparable, nunca una candidatura nueva), y sus candidaturas de
+2023 aparecen en `previous_unpaired` (escaños de 2023, sin diferencias y sin constancia de que se hayan
+retirado): no deben emparejarse por nombre. `count.previous_call` da todo el escrutinio del Senado de 2023
+como una tabla aparte (`comparable: false`), como la muestra la web. Se ignora la fila con código `9999` que no corresponde a
 ninguna candidatura del catálogo. El campo `elected` de un candidato al
 Senado es `null` hasta que el origen elegido haya empezado a escrutar.
 
@@ -207,7 +209,8 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso (PDF, o el tipo de imagen que indica `mime_type`). |
 | **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (la web marca un empate por escaños, como cuando muestra «Empate»: `tied_by_seats` de 2 o más, o el marcador de ganador `0` con las dos mejores candidaturas igualadas en escaños; también cuando las dos mejores filas igualan en escaños y votos), `no_party_data` (escrutinio iniciado sin filas de candidaturas) o `not_started` (sin escrutar). Los resúmenes de hijos indican la misma decisión en `leader_basis`. |
 | **Candidatura retirada** (`withdrawn_previous`) | Una candidatura de 2023 sin equivalente en el 29N (la API la marca con el código `00`), cuando los datos emparejan las candidaturas actuales con las de 2023 (Congreso). |
-| **Candidatura de 2023 sin emparejar** (`previous_unpaired`) | Una candidatura de 2023 en unos datos que no emparejan ninguna con el 29N (Senado): solo cifras de 2023, sin constancia de que se haya retirado. |
+| **Candidatura de 2023 sin emparejar** (`previous_unpaired`) | Una candidatura de 2023 en unos datos que no emparejan ninguna con el 29N (Senado): solo escaños de 2023, sin constancia de que se haya retirado. Se mantiene por compatibilidad; `previous_call` es la tabla completa. |
+| **Tabla de la convocatoria anterior** (`previous_call`) | Solo Senado: todo el escrutinio de 2023 del territorio como una tabla aparte, como la muestra la web (`comparable: false`, nunca emparejada con el 29N): `candidacies` (códigos y escaños de 2023), `candidates` (votos y `elected` de 2023) y `seats_at_stake`. |
 | **Último escaño** (`last_seat`) | Pugna por el último escaño de una provincia del Congreso: la candidatura que lo obtiene (`holder`), la aspirante más cercana (`challenger`), los votos (`challenger_votes_short`) y puntos (`challenger_pct_short`) que le faltan y la valoración de ese margen que da la web (`margin_level`, a partir de `ajuste`: 0 `very_tight`, 1 `tight`, 2 `comfortable`). Está en `count.last_seat` y, una vez escrutado, en cada hijo de la noche y en cada entrada del mapa de ganadores. |
 | **Participación de 2023 de los hijos** (`previous_turnout_pct`) | La participación de 2023 con la que se compara un hijo: en los mapas de la jornada, la de la misma hora; en los de la noche, la participación final de 2023 (definitiva, con el voto exterior), junto con `previous_provisional_turnout_pct` (noche electoral de 2023) y la diferencia de la web `delta_turnout_pct`. |
 | **Cargos** (*seats at stake*) | Escaños que se eligen en una circunscripción (`seats_at_stake`). |

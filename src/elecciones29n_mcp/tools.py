@@ -695,9 +695,12 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       totals of 2023 and 'change_vs_previous'. 'started' is false until counting begins.
       Senado votes are cast per candidate ('votes_per_candidate' true): its 'parties' carry seats
       only (votes, votes_pct and vote deltas null, never 0) and the votes are in 'candidates'.
-      'withdrawn_previous': 2023 candidacies that do not run again (Congreso). The Senado payloads pair
-      no candidacy with 2023, so its 2023 candidacies come in 'previous_unpaired' (no deltas): do not
-      call them withdrawn nor match them by name.
+      'withdrawn_previous': 2023 candidacies that do not run again (Congreso). No official pairing of
+      2023 and 29N Senate candidacies exists: a Senado party 'previous' is always null (not comparable,
+      never a new candidacy), its 2023 candidacies come in 'previous_unpaired' (no deltas; do not call
+      them withdrawn nor match them by name) and 'previous_call' is the whole 2023 Senate count as a
+      separate table ('comparable' false: seats per 2023 candidacy, votes and elected flag per 2023
+      candidate), as the website shows it.
       'last_seat' (Congreso provinces, as the website publishes it): 'holder' (candidacy that
       wins the last seat), 'challenger' (closest candidacy to it), 'challenger_votes_short' /
       'challenger_pct_short' (votes and points it lacks) and 'margin_level' (the website rating:
@@ -892,6 +895,12 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             )
         if count.candidates:
             steps.append("'count.candidates' lists Senate candidates; elected=true marks the elected senators.")
+        if count.previous_call is not None:
+            steps.append(
+                f"The {count.previous_call.call} Senate results are a separate table ('count.previous_call', "
+                "not comparable): no official pairing with the 29N candidacies exists, so give no change per "
+                "candidacy and never call a candidacy new because its 'previous' is null."
+            )
     if params.children_level is not None:
         steps.append("Use the scope_id of any child to drill down.")
         if children_total and children_total > len(children):
