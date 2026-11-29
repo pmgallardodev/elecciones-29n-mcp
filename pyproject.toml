@@ -1,0 +1,70 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "elecciones29n-mcp"
+version = "0.1.0"
+description = "MCP server for the official results of Spain's general election of 29 November 2026 (Congreso and Senado)"
+requires-python = ">=3.11"
+license = "EUPL-1.2"
+license-files = ["LICENSE.md"]
+authors = [{ name = "elecciones29n-mcp contributors" }]
+keywords = [
+    "mcp",
+    "model-context-protocol",
+    "elections",
+    "spain",
+    "congreso",
+    "senado",
+    "election-results",
+    "open-data",
+    "llm",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
+dependencies = [
+    "mcp[cli]>=2.3.0,<3",
+    "httpx>=0.28",
+    "pydantic>=2",
+]
+
+[project.urls]
+"Official results website" = "https://resultados.29neleccionesgenerales.com"
+
+[project.scripts]
+elecciones29n-mcp = "elecciones29n_mcp.server:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/elecciones29n_mcp"]
+
+# The server reads its instructions from elecciones29n_mcp/Resources at runtime,
+# so the Markdown file has to travel inside the wheel.
+[tool.hatch.build.targets.wheel.force-include]
+"Resources/elecciones29n_mcp_instructions.md" = "elecciones29n_mcp/Resources/elecciones29n_mcp_instructions.md"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "Resources", "README.md", "LICENSE.md", "pyproject.toml"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24",
+]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
