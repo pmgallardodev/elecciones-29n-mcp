@@ -185,7 +185,7 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | **Turnout update** (*avance de participación*) | Turnout published during the day, at 14:00 and 18:00 (phase 1). |
 | **Count** (*escrutinio*) | The counting of votes after polls close (phase 2; first results usually from 21:00 peninsular time). In `count`, `counted_pct` is the share of polling stations counted and `census_counted_pct` the share of the census counted; children and winners map entries report `census_counted_pct` (and `polling_stations_counted_pct` when the map includes it). |
 | **Tally sheet** (*acta de escrutinio*) | The scanned record that each polling station signs after counting; served as a PDF resource. |
-| **Winner basis** (`winner_basis`) | `official` (marked by the website), `inferred_leader` (most seats, then votes), `tie` or `not_started`. |
+| **Winner basis** (`winner_basis`) | `official` (marked by the website), `inferred_leader` (most seats, then votes), `tie` (two best rows equal in seats and votes), `no_party_data` (counting started, no candidacy rows yet) or `not_started`. Children summaries report the same decision as `leader_basis`. |
 | **Withdrawn candidacy** (`withdrawn_previous`) | A 2023 candidacy with no counterpart running in 29N (the API marks it with code `00`). |
 | **Seats at stake** (*cargos*) | Seats elected in a constituency (`seats_at_stake`). |
 | **Candidacy** (*candidatura*) | A party, federation or coalition on the ballot, with its `code`, `acronym` (*siglas*), `name` and `color`. |

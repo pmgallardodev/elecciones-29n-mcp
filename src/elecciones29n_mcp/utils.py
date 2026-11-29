@@ -13,6 +13,7 @@ LLM decides which territory the user means by reading names and parents.
 
 import re
 import unicodedata
+from dataclasses import dataclass
 from typing import Any, Iterable, Optional
 
 from .config import CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
@@ -708,21 +709,18 @@ def _ranked_rows(partidos: Any, source: str) -> list[dict]:
     )
 
 
-def _leader(partidos: Any, source: str, parties: PartyCatalog, elec: int) -> Optional[PartyBrief]:
-    """Candidacy with most seats (then votes), or None while nothing is counted."""
-    rows = _ranked_rows(partidos, source)
-    return _brief(rows[0], source, parties, elec) if rows else None
-
-
 def _count_progress(escrutinio: dict, source: str) -> tuple[Optional[float], Optional[float], bool]:
     """(census counted %, polling stations counted %, started) of a map entry for 'source'.
 
-    Like the official website, a territory counts as started once the selected
-    source has counted part of its census.
+    A territory counts as started once the selected source shows positive current
+    figures: part of its census or polling stations counted, or votes. The census
+    share alone is not enough, because some maps omit the polling stations share
+    and a small first count can still read 0.0 % of the census.
     """
     census_pct = _pct(escrutinio.get("porcCensoNocheEscrutado"), source)
     stations_pct = _pct(escrutinio.get("porcMesasEscrutadas"), source)
-    return census_pct, stations_pct, _positive(census_pct, stations_pct)
+    votes = _num(escrutinio.get("votosTotales"), source)
+    return census_pct, stations_pct, _positive(census_pct, stations_pct, votes)
 
 
 def _child_identity(item: dict, index: NomenclatorIndex) -> dict:
@@ -749,6 +747,7 @@ def build_children(
         latest = turnout.latest_published if turnout else None
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
         census_pct, stations_pct, started = _count_progress(escrutinio, source)
+        decision = _winner_decision(escrutinio, source, parties, elec, started) if escrutinio else None
         children.append(
             ChildSummary(
                 **_child_identity(item, index),
@@ -762,7 +761,8 @@ def build_children(
                 polling_stations_counted_pct=stations_pct,
                 turnout_pct=_pct(escrutinio.get("participacion"), source),
                 total_votes=_num(escrutinio.get("votosTotales"), source),
-                leading_party=_leader(escrutinio.get("partidos"), source, parties, elec) if started else None,
+                leading_party=decision.winner if decision else None,
+                leader_basis=decision.basis if decision else None,
             )
         )
     return children
@@ -788,14 +788,57 @@ def _official_winner_code(value: Any, source: str) -> Optional[str]:
 
 
 def _is_tie(escrutinio: dict, rows: list[dict], source: str) -> tuple[bool, Optional[int], Optional[int]]:
-    """(tie, candidacies tied in votes, candidacies tied in seats) of a map entry."""
+    """(tie for first place, candidacies tied in votes, candidacies tied in seats) of a map entry.
+
+    The reported counters ('hayEmpate', 'numParEmpatados*') are kept as information only:
+    nothing shows they refer to first place, so a tie is declared only when the two best
+    published rows are equal in seats and votes.
+    """
     tied_votes = to_int(pick(escrutinio.get("numParEmpatadosVotos"), source)) or None
     tied_seats = to_int(pick(escrutinio.get("numParEmpatadosCargos"), source)) or None
-    reported = pick(escrutinio.get("hayEmpate"), source) is True or (tied_votes or 0) >= 2
     computed = len(rows) >= 2 and all(
         _num(rows[0].get(key), source) == _num(rows[1].get(key), source) for key in ("cargos", "votos")
     )
-    return reported or computed, tied_votes, tied_seats
+    return computed, tied_votes, tied_seats
+
+
+@dataclass(frozen=True)
+class _WinnerDecision:
+    basis: str
+    winner: Optional[PartyBrief]
+    official: Optional[PartyBrief]
+    inferred: Optional[PartyBrief]
+    tied_votes: Optional[int]
+    tied_seats: Optional[int]
+
+
+def _winner_decision(
+    escrutinio: dict, source: str, parties: PartyCatalog, elec: int, started: bool
+) -> _WinnerDecision:
+    """Winner of one map entry, shared by the winners map and the children summaries."""
+    rows = _ranked_rows(escrutinio.get("partidos"), source)
+    official = inferred = None
+    tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source)
+    if started:
+        code = _official_winner_code(escrutinio.get("partidoGanador"), source)
+        if code is not None:
+            row = next((p for p in rows if str(p.get("codigo")) == code), {"codigo": code})
+            official = _brief(row, source, parties, elec)
+        if rows and not tie:
+            inferred = _brief(rows[0], source, parties, elec)
+    if not started:
+        basis = "not_started"
+    elif official is not None:
+        basis = "official"
+    elif tie:
+        basis = "tie"
+    elif inferred is not None:
+        basis = "inferred_leader"
+    else:
+        # Counted figures exist, but no candidacy row has votes or seats yet.
+        basis = "no_party_data"
+    winner = official or (inferred if basis == "inferred_leader" else None)
+    return _WinnerDecision(basis, winner, official, inferred, tied_votes, tied_seats)
 
 
 def build_winners(
@@ -813,44 +856,27 @@ def build_winners(
             continue
         escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
         census_pct, _, started = _count_progress(escrutinio, source)
-        rows = _ranked_rows(escrutinio.get("partidos"), source)
-        official = inferred = None
-        tie, tied_votes, tied_seats = _is_tie(escrutinio, rows, source)
-        if started:
-            code = _official_winner_code(escrutinio.get("partidoGanador"), source)
-            if code is not None:
-                row = next((p for p in rows if str(p.get("codigo")) == code), {"codigo": code})
-                official = _brief(row, source, parties, elec)
-            if rows and not tie:
-                inferred = _brief(rows[0], source, parties, elec)
-        if not started:
-            basis = "not_started"
-        elif official is not None:
-            basis = "official"
-        elif tie:
-            basis = "tie"
-        elif inferred is not None:
-            basis = "inferred_leader"
-        else:
-            basis = "not_started"
-        winner = official or (inferred if basis == "inferred_leader" else None)
-        winner_seats = _num(escrutinio.get("partidoGanadorCargos"), source) if official is not None else None
+        decision = _winner_decision(escrutinio, source, parties, elec, started)
+        winner = decision.winner
+        winner_seats = (
+            _num(escrutinio.get("partidoGanadorCargos"), source) if decision.official is not None else None
+        )
         if winner_seats is None and winner is not None:
             winner_seats = winner.seats
         entries.append(
             WinnerEntry(
                 **_child_identity(item, index),
                 count_started=started,
-                winner_basis=basis,
+                winner_basis=decision.basis,
                 winner=winner,
-                official_winner=official,
-                inferred_leader=inferred,
+                official_winner=decision.official,
+                inferred_leader=decision.inferred,
                 winner_seats=winner_seats,
                 seats_at_stake=_num(escrutinio.get("cargos"), source),
                 census_counted_pct=census_pct,
                 turnout_pct=_pct(escrutinio.get("participacion"), source),
-                tied_by_votes=tied_votes,
-                tied_by_seats=tied_seats,
+                tied_by_votes=decision.tied_votes,
+                tied_by_seats=decision.tied_seats,
             )
         )
     return entries

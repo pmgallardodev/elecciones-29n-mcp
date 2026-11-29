@@ -536,6 +536,9 @@ class PartyBrief(PartyInfo):
     seats: Optional[int] = None
 
 
+WinnerBasis = Literal["official", "inferred_leader", "tie", "no_party_data", "not_started"]
+
+
 class ChildSummary(BaseModel):
     """Compact summary of a child territory."""
 
@@ -560,7 +563,14 @@ class ChildSummary(BaseModel):
     turnout_pct: Optional[float] = None
     total_votes: Optional[int] = None
     leading_party: Optional[PartyBrief] = Field(
-        default=None, description="Candidacy ahead (most seats, then votes); None until the selected source counts."
+        default=None,
+        description=(
+            "Official winner, else the candidacy ahead (most seats, then votes); same decision as the "
+            "winners map. None until the selected source counts, on a tie or without party rows."
+        ),
+    )
+    leader_basis: Optional[WinnerBasis] = Field(
+        default=None, description="Basis of 'leading_party', as 'winner_basis' in the winners map."
     )
 
 
@@ -599,7 +609,6 @@ class ScopeResultsOutput(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-WinnerBasis = Literal["official", "inferred_leader", "tie", "not_started"]
 
 
 class WinnerEntry(BaseModel):
@@ -611,12 +620,17 @@ class WinnerEntry(BaseModel):
     level: int
     level_label: str
     count_started: bool = Field(
-        description="True once the selected data source has counted part of the census of this territory."
+        description=(
+            "True once the selected data source shows positive current figures for this territory "
+            "(census or polling stations counted, or votes)."
+        )
     )
     winner_basis: WinnerBasis = Field(
         description=(
             "'official' (winner marked by the website for the selected source), 'inferred_leader' (computed "
-            "here: most seats, then votes), 'tie' (no single leader) or 'not_started' (nothing counted yet)."
+            "here: most seats, then votes), 'tie' (the two best rows are equal in seats and votes), "
+            "'no_party_data' (counting started but no candidacy row has votes or seats yet) or "
+            "'not_started' (nothing counted yet in the selected source)."
         )
     )
     winner: Optional[PartyBrief] = Field(
@@ -635,8 +649,14 @@ class WinnerEntry(BaseModel):
         default=None, description="Percentage of the census already counted (selected source)."
     )
     turnout_pct: Optional[float] = None
-    tied_by_votes: Optional[int] = Field(default=None, description="Number of candidacies tied in votes, if reported.")
-    tied_by_seats: Optional[int] = Field(default=None, description="Number of candidacies tied in seats, if reported.")
+    tied_by_votes: Optional[int] = Field(
+        default=None,
+        description="Candidacies tied in votes as reported by the website (any position, not only first place).",
+    )
+    tied_by_seats: Optional[int] = Field(
+        default=None,
+        description="Candidacies tied in seats as reported by the website (any position, not only first place).",
+    )
 
 
 class WinnerTally(PartyInfo):

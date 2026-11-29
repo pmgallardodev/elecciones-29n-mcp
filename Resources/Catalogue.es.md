@@ -193,7 +193,7 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Avance de participación** (*turnout update*) | La participación publicada durante la jornada, a las 14:00 y a las 18:00 (fase 1). |
 | **Escrutinio** (*count*) | El recuento de votos tras el cierre de las urnas (fase 2; los primeros resultados suelen llegar desde las 21:00 hora peninsular). En `count`, `counted_pct` es el porcentaje de mesas escrutadas y `census_counted_pct` el del censo escrutado; las entradas de hijos y del mapa de ganadores indican `census_counted_pct` (y `polling_stations_counted_pct` cuando el mapa lo incluye). |
 | **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso PDF. |
-| **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (empate) o `not_started` (sin escrutar). |
+| **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (empate entre las dos primeras filas en escaños y votos), `no_party_data` (escrutinio iniciado sin filas de candidaturas) o `not_started` (sin escrutar). Los resúmenes de hijos indican la misma decisión en `leader_basis`. |
 | **Candidatura retirada** (`withdrawn_previous`) | Una candidatura de 2023 sin equivalente en el 29N (la API la marca con el código `00`). |
 | **Cargos** (*seats at stake*) | Escaños que se eligen en una circunscripción (`seats_at_stake`). |
 | **Candidatura** (*candidacy*) | Un partido, federación o coalición que concurre, con su `code`, `acronym` (siglas), `name` y `color`. |

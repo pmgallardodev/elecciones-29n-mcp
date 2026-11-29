@@ -614,7 +614,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     - children / children_total / children_truncated: per-child summary when 'children_level'
       was given: turnout, or count progress ('census_counted_pct' = share of the census counted,
       'polling_stations_counted_pct' = share of polling stations counted, when reported) and
-      the leading party (only once the selected source has counted).
+      the leading party with 'leader_basis' (same decision as the winners map: official winner,
+      else the leader; none on a tie or without party rows).
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
 
     OPERATING NOTES:
@@ -838,7 +839,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
 
     WHAT IT RETURNS:
     - territories: per child: scope_id, code, name, 'count_started', 'winner_basis' ('official'
-      winner marked by the website, 'inferred_leader' computed from seats then votes, 'tie' or
+      winner marked by the website, 'inferred_leader' computed from seats then votes, 'tie' when
+      the two best rows are equal, 'no_party_data' when counting started without candidacy rows, or
       'not_started'), 'winner' (code, acronym, name, color, votes, votes_pct, seats; null while
       not started or tied), 'official_winner', 'inferred_leader', 'winner_seats',
       'seats_at_stake', 'census_counted_pct', 'turnout_pct' and the reported ties.
@@ -936,7 +938,8 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
     else:
         step = (
             f"Report each winner with its 'census_counted_pct' ({DATA_SOURCE_LABELS[source]} results) and say "
-            "whether it is the official winner or only the current leader ('winner_basis'). 'tally' sums "
+            "whether it is the official winner or only the current leader ('winner_basis'); for 'tie' and "
+            "'no_party_data' (counted figures without candidacy rows yet) report no winner. 'tally' sums "
             "the territories won by each candidacy. For seat totals call 'elecciones29n_get_scope_results' "
             "on the parent scope."
         )

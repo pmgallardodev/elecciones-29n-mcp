@@ -399,12 +399,50 @@ def test_ties_are_reported_instead_of_a_winner(load_fixture, congreso, parties):
     computed = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0}, partidos=tied)
     entry = build_winners(computed, "pro", parties, 2, congreso)[0]
     assert entry.winner_basis == "tie" and entry.winner is None
-    reported = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
-                             partidos=ROWS, numParEmpatadosVotos=2, numParEmpatadosCargos=2)
-    entry = build_winners(reported, "pro", parties, 2, congreso)[0]
-    assert entry.winner_basis == "tie" and entry.winner is None
-    assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 2)
     assert tally_winners([entry]) == []
+    # Reported tie counters alone do not prove a tie for first place (two minor candidacies can be
+    # tied): with untied top rows the leader is still reported, and the counters are kept as info.
+    reported = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                             partidos=ROWS, numParEmpatadosVotos=2, numParEmpatadosCargos=2, hayEmpate=True)
+    entry = build_winners(reported, "pro", parties, 2, congreso)[0]
+    assert entry.winner_basis == "inferred_leader" and entry.winner.code == "1"
+    assert (entry.tied_by_votes, entry.tied_by_seats) == (2, 2)
+
+
+def test_positive_current_votes_start_the_count_of_a_map_entry(load_fixture, congreso, parties):
+    # The province map has no polling station percentage; the census share can still read 0.
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 0.0, "def": 0.0},
+                         votosTotales={"pro": 200, "def": 0}, partidos=ROWS)
+    entry = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert entry.count_started is True and entry.winner_basis == "inferred_leader"
+    child = build_children(mapa, "pro", parties, 2, congreso)[0]
+    assert child.leading_party.code == "1"
+    assert build_winners(mapa, "def", parties, 2, congreso)[0].count_started is False
+
+
+def test_started_entry_without_party_rows_is_not_labelled_not_started(load_fixture, congreso, parties):
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 12.0, "def": 0.0}, partidos=None)
+    entry = build_winners(mapa, "pro", parties, 2, congreso)[0]
+    assert entry.count_started is True
+    assert entry.winner_basis == "no_party_data" and entry.winner is None
+    child = build_children(mapa, "pro", parties, 2, congreso)[0]
+    assert child.leading_party is None and child.leader_basis == "no_party_data"
+
+
+def test_children_share_the_tie_and_official_winner_logic(load_fixture, congreso, parties):
+    tied = [
+        {"codigo": "1", "cargos": {"pro": 1, "def": 0}, "votos": {"pro": 100, "def": 0}},
+        {"codigo": "10", "cargos": {"pro": 1, "def": 0}, "votos": {"pro": 100, "def": 0}},
+    ]
+    mapa = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0}, partidos=tied)
+    child = build_children(mapa, "pro", parties, 2, congreso)[0]
+    assert child.leading_party is None and child.leader_basis == "tie"
+    official = _winner_entry(load_fixture, porcCensoNocheEscrutado={"pro": 30.0, "def": 0.0},
+                             partidoGanador="10", partidos=ROWS)
+    child = build_children(official, "pro", parties, 2, congreso)[0]
+    entry = build_winners(official, "pro", parties, 2, congreso)[0]
+    assert child.leading_party.code == entry.winner.code == "10"
+    assert child.leader_basis == entry.winner_basis == "official"
 
 
 def test_night_constitution_placeholders_are_detected(load_fixture):

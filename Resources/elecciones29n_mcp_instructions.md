@@ -36,8 +36,10 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 4. **`elecciones29n_get_winners_map`** — the winning party (and its seats) of every child
    territory of a scope: e.g. the winner in each province of Spain. For the Senado, pass
    `level="circunscripciones"` on España to get every Senate constituency. Read `winner_basis`:
-   `official` (marked by the website), `inferred_leader` (only leading so far), `tie` or
-   `not_started`; say which one applies.
+   `official` (marked by the website), `inferred_leader` (only leading so far), `tie` (the two
+   best candidacies are level), `no_party_data` (counting started but no candidacy figures yet) or
+   `not_started`; say which one applies. Report no winner for `tie`, `no_party_data` and
+   `not_started`. Children summaries use the same decision in `leader_basis`.
 5. **`elecciones29n_list_parties`** — candidacies of the 29N call (name, acronym, color), useful to
    resolve acronyms or check how a party is named.
 6. **`elecciones29n_get_polling_stations`** — the polling stations (mesas) of one polling place
