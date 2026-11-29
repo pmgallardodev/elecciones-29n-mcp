@@ -102,7 +102,7 @@ uv run elecciones29n-mcp
 
 El servidor arranca con el transporte `stdio` y espera a un cliente MCP. No muestra nada hasta que se conecta un cliente; es el comportamiento esperado.
 
-Para servir Streamable HTTP (por ejemplo, en un despliegue compartido), se define `MCP_TRANSPORT=http`. El servidor escucha en `MCP_HOST:MCP_PORT` (por defecto `0.0.0.0:8000`) y la ruta del endpoint es `/mcp`, de modo que un cliente local se conecta a `http://localhost:8000/mcp`:
+Para servir Streamable HTTP (por ejemplo, en un despliegue compartido), se define `MCP_TRANSPORT=http`. El servidor escucha en `MCP_HOST:MCP_PORT` (por defecto `127.0.0.1:8000`, accesible solo desde la misma máquina) y la ruta del endpoint es `/mcp`, de modo que un cliente local se conecta a `http://localhost:8000/mcp`:
 
 ```bash
 MCP_TRANSPORT=http MCP_PORT=8000 uv run elecciones29n-mcp
@@ -252,7 +252,7 @@ El servidor se configura con variables de entorno. Todas son opcionales.
 | Variable | Valor por defecto | Descripción |
 | --- | --- | --- |
 | `MCP_TRANSPORT` | `stdio` | `stdio`, o `http` (también `streamable-http`) para Streamable HTTP. |
-| `MCP_HOST` | `0.0.0.0` | Dirección de escucha en modo HTTP. |
+| `MCP_HOST` | `127.0.0.1` | Dirección de escucha en modo HTTP. Se debe usar `0.0.0.0` solo para exponer el servidor de forma deliberada (por ejemplo, en un contenedor detrás de un proxy inverso): no tiene autenticación. |
 | `MCP_PORT` | `8000` | Puerto en modo HTTP. La ruta del endpoint es `/mcp`. |
 | `ELECCIONES29N_BASE_URL` | `https://resultados.29neleccionesgenerales.com` | Origen de la web de resultados y de su API. También se usa para construir los enlaces a las páginas oficiales. |
 | `ELECCIONES29N_USER_AGENT` | Un User-Agent actual de Chrome de escritorio | User-Agent que se envía a la web. El cortafuegos de la web rechaza los agentes que no son navegadores (véase [Solución de problemas](#solución-de-problemas)). |

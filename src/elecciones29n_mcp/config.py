@@ -13,7 +13,10 @@ from pathlib import Path
 # Transport: "stdio" or "http" (streamable-http). Overridden with the MCP_TRANSPORT env var.
 MCP_TRANSPORT = os.getenv("MCP_TRANSPORT", "stdio")
 # HTTP bind address and port. Overridden with the MCP_HOST / MCP_PORT env vars.
-HTTP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+# Loopback by default: set MCP_HOST=0.0.0.0 only to expose the server on purpose
+# (e.g. inside a container behind a reverse proxy).
+DEFAULT_HTTP_HOST = "127.0.0.1"
+HTTP_HOST = os.getenv("MCP_HOST", DEFAULT_HTTP_HOST)
 HTTP_PORT_RAW = os.getenv("MCP_PORT", "8000")
 
 # ---------------------------------------------------------------------------
