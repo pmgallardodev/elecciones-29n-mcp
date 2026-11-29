@@ -6,11 +6,11 @@ Defines the MCP server instance, the instructions resource and the tools:
 2. elecciones29n_search_scopes
 3. elecciones29n_get_scope_results
 4. elecciones29n_get_winners_map
-   elecciones29n_get_party_breakdown (one candidacy in every province, Congreso)
-5. elecciones29n_list_parties
-6. elecciones29n_get_polling_stations
-7. elecciones29n_get_tally_sheet (plus the PDF resource template elecciones29n://tally-sheet/...)
-8. elecciones29n_get_elected
+5. elecciones29n_get_party_breakdown (one candidacy in every province, Congreso)
+6. elecciones29n_list_parties
+7. elecciones29n_get_polling_stations
+8. elecciones29n_get_tally_sheet (plus the PDF resource template elecciones29n://tally-sheet/...)
+9. elecciones29n_get_elected
 
 The server is stateless (MCP 2026-07-28): tools are chained through the
 explicit 'scope_id' values that the search returns.
@@ -1355,7 +1355,7 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
 
 
 # ---------------------------------------------------------------------------
-# Tool: party breakdown by province (getHome)
+# Tool 5: party breakdown by province (getHome)
 # ---------------------------------------------------------------------------
 
 
@@ -1492,7 +1492,7 @@ async def elecciones29n_get_party_breakdown(params: GetPartyBreakdownInput) -> P
 
 
 # ---------------------------------------------------------------------------
-# Tool 5: candidacies (getPartidosColorAgrup)
+# Tool 6: candidacies (getPartidosColorAgrup)
 # ---------------------------------------------------------------------------
 
 
@@ -1555,7 +1555,7 @@ async def elecciones29n_list_parties(params: ListPartiesInput) -> ListPartiesOut
 
 
 # ---------------------------------------------------------------------------
-# Tool 6: polling stations of a polling place (getScopesLocalMesa)
+# Tool 7: polling stations of a polling place (getScopesLocalMesa)
 # ---------------------------------------------------------------------------
 
 # Level of the polling places (locales) in the nomenclator.
@@ -1687,7 +1687,7 @@ async def elecciones29n_get_polling_stations(params: GetPollingStationsInput) ->
 
 
 # ---------------------------------------------------------------------------
-# Tool 7: tally sheet of a polling station (getImagen) and its PDF resource
+# Tool 8: tally sheet of a polling station (getImagen) and its PDF resource
 # ---------------------------------------------------------------------------
 
 # Largest decoded tally sheet accepted (bytes).
@@ -1940,7 +1940,7 @@ async def read_tally_sheet(chamber: str, mesa_code: str) -> bytes:
 
 
 # ---------------------------------------------------------------------------
-# Tool 8: elected members (Senate full maps: getScopeData with map)
+# Tool 9: elected members (Senate full maps: getScopeData with map)
 # ---------------------------------------------------------------------------
 
 PROVINCE_LEVEL = 30

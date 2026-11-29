@@ -13,12 +13,12 @@ Available tools (stateless; chain them with the 'scope_id' values they return):
 2. elecciones29n_search_scopes: find territories (country, region, province, municipality...).
 3. elecciones29n_get_scope_results: constitution, turnout and count results of one territory.
 4. elecciones29n_get_winners_map: winning party of every child territory.
-   elecciones29n_get_party_breakdown: one candidacy's Congreso results in every province.
-5. elecciones29n_list_parties: candidacies (name, acronym, color) of the 29N call.
-6. elecciones29n_get_polling_stations: polling stations of one polling place.
-7. elecciones29n_get_tally_sheet: tally sheet metadata of one polling station; the PDF is
+5. elecciones29n_get_party_breakdown: one candidacy's Congreso results in every province.
+6. elecciones29n_get_elected: every elected senator (Congreso deputies' names are not published).
+7. elecciones29n_list_parties: candidacies (name, acronym, color) of the 29N call.
+8. elecciones29n_get_polling_stations: polling stations of one polling place.
+9. elecciones29n_get_tally_sheet: tally sheet metadata of one polling station; the PDF is
    served by the resource template elecciones29n://tally-sheet/{chamber}/{mesa_code}.
-8. elecciones29n_get_elected: every elected senator (Congreso deputies' names are not published).
 """
 
 from .config import HTTP_HOST, HTTP_PORT_RAW, MCP_TRANSPORT
