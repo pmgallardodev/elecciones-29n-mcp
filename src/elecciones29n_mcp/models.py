@@ -185,6 +185,23 @@ class GetWinnersMapInput(_InputModel):
         return parse_level(value, allow_circunscripciones=True)
 
 
+class GetPollingStationsInput(_InputModel):
+    """Parameters for listing the polling stations (mesas) of one polling place (local)."""
+
+    scope_id: ScopeId = Field(
+        ...,
+        description=(
+            "scope_id of a polling place (level 110 'local') returned by 'elecciones29n_search_scopes' "
+            "with level=110. Never build it yourself."
+        ),
+    )
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
+    data_source: DataSourceChoice = Field(
+        default="auto",
+        description="Source of the 'scrutinized' flags: 'auto' (default, active source), 'pro' or 'def'.",
+    )
+
+
 class ListPartiesInput(_InputModel):
     """Parameters for listing the candidacies of the 29N call."""
 
@@ -613,6 +630,46 @@ class WinnersMapOutput(BaseModel):
     truncated: bool
     territories: list[WinnerEntry] = Field(default_factory=list)
     tally: list[WinnerTally] = Field(default_factory=list, description="Territories won per candidacy.")
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Polling stations
+# ---------------------------------------------------------------------------
+
+
+class PollingStation(BaseModel):
+    """One polling station (mesa) of a polling place."""
+
+    code: str = Field(description="Polling station code: municipality (5 digits), district (2), section (3), letter.")
+    label: Optional[str] = Field(
+        default=None, description="Short label shown by the official website: district-section-letter."
+    )
+    name: Optional[str] = Field(default=None, description="Name given by the API.")
+    scope_id: Optional[str] = None
+    municipality_code: Optional[str] = None
+    district: Optional[str] = None
+    section: Optional[str] = None
+    letter: Optional[str] = None
+    scrutinized: Optional[bool] = Field(
+        default=None, description="Whether the selected data source has counted it (None if not reported)."
+    )
+
+
+class PollingStationsOutput(BaseModel):
+    """Polling stations of one polling place."""
+
+    chamber: ChamberName
+    data_source: DataSource
+    local: ScopeRef
+    parents: list[ScopeRef] = Field(default_factory=list)
+    total: int
+    scrutinized_count: int = Field(description="Polling stations already counted by the selected source.")
+    polling_stations: list[PollingStation] = Field(default_factory=list)
+    tally_sheets_available: Optional[bool] = Field(
+        default=None, description="Whether the website publishes tally sheets (scrutinyRecordsAvailable)."
+    )
     next_step: str
     source: SourceAttribution
 

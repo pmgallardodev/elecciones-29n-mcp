@@ -1,0 +1,32 @@
+{
+  "_note": "Synthetic payload shaped after the static website contract of getScopesLocalMesa (not yet published live).",
+  "id": {"eleccion": 2, "scopeId": "0000000000001989a8ff0c76"},
+  "nombre": "C.C. CASA DEL RELOJ-NAVE DE TERNERAS",
+  "codigo": "28079036501",
+  "nivel": 110,
+  "escrutinio": null,
+  "mapa": [
+    {
+      "id": {"eleccion": 2, "scopeId": "00000000000000000000aa01"},
+      "nombre": "MESA A",
+      "codigo": "2807903650A",
+      "nivel": 150,
+      "escrutinio": {"mesasEscrutadas": {"pro": 1, "def": 0}},
+      "unexpectedField": true
+    },
+    {
+      "id": {"eleccion": 2, "scopeId": "00000000000000000000aa02"},
+      "nombre": "MESA B",
+      "codigo": "2807903650B",
+      "nivel": 150,
+      "escrutinio": {"mesasEscrutadas": {"pro": 0, "def": 0}}
+    },
+    {
+      "id": {"eleccion": 2, "scopeId": "00000000000000000000aa03"},
+      "nombre": "MESA U",
+      "codigo": "2807903650U",
+      "nivel": 150,
+      "escrutinio": null
+    }
+  ]
+}

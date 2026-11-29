@@ -18,6 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from elecciones29n_mcp import tools
 from elecciones29n_mcp.config import WEB_URL
 from elecciones29n_mcp.models import (
+    GetPollingStationsInput,
     GetScopeResultsInput,
     GetWinnersMapInput,
     ListPartiesInput,
@@ -321,6 +322,7 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
         "elecciones29n_get_scope_results",
         "elecciones29n_get_winners_map",
         "elecciones29n_list_parties",
+        "elecciones29n_get_polling_stations",
     }
     for tool in by_name.values():
         assert tool.output_schema is not None
@@ -436,3 +438,54 @@ def test_list_results_carry_cache_hints(api):
     for result in run(scenario()):
         assert result.ttl_ms and result.ttl_ms > 0
         assert result.cache_scope == "public"
+
+
+# ---------------------------------------------------------------------------
+# Polling stations of a polling place (getScopesLocalMesa)
+# ---------------------------------------------------------------------------
+
+CASA_DEL_RELOJ = "0000000000001989a8ff0c76"
+LOCAL_MESAS = f"{SCOPE_DATA}/getScopesLocalMesa/{CASA_DEL_RELOJ}/2"
+
+
+def test_search_scopes_finds_polling_places(api):
+    result = run(tools.elecciones29n_search_scopes(SearchScopesInput(queries=["Casa del Reloj"], level="local")))
+    assert [(s.scope_id, s.level) for s in result.scopes] == [(CASA_DEL_RELOJ, 110)]
+    assert [p.name for p in result.scopes[0].parents][-1] == "MADRID"
+    assert "elecciones29n_get_polling_stations" in result.next_step
+
+
+def test_polling_stations_of_a_polling_place(api):
+    api.overrides[LOCAL_MESAS] = read_fixture("synthetic_local_mesas")
+    result = run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert api.scope_calls() == [LOCAL_MESAS]
+    assert result.local.name == "C.C. CASA DEL RELOJ-NAVE DE TERNERAS" and result.local.level == 110
+    assert (result.total, result.scrutinized_count) == (3, 1)
+    first = result.polling_stations[0]
+    assert (first.code, first.label, first.scrutinized, first.scope_id) == (
+        "2807903650A", "03-650-A", True, "00000000000000000000aa01")
+    assert result.polling_stations[2].scrutinized is None
+    assert result.tally_sheets_available is False
+    assert "not published" in result.next_step
+    definitive = run(tools.elecciones29n_get_polling_stations(
+        GetPollingStationsInput(scope_id=CASA_DEL_RELOJ, data_source="def")))
+    assert definitive.scrutinized_count == 0
+
+
+def test_polling_stations_require_a_polling_place(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=MADRID_PROVINCE)))
+    assert "level=110" in str(info.value) and "elecciones29n_search_scopes" in str(info.value)
+    assert api.scope_calls() == []
+
+
+def test_unpublished_polling_stations_are_reported_as_not_published(api):
+    api.failures[LOCAL_MESAS] = html_error(404)
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert "not published yet" in str(info.value)
+    api.failures.clear()
+    api.overrides[LOCAL_MESAS] = {}
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert "not published yet" in str(info.value)

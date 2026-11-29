@@ -28,6 +28,7 @@ from .models import (
     PartyComparison,
     PartyInfo,
     PartyResult,
+    PollingStation,
     PreviousCount,
     PreviousTurnout,
     ScopeRef,
@@ -40,6 +41,10 @@ from .models import (
 # Articles and connectors ignored when matching names ("Comunidad de Madrid", "A Coruña").
 _STOP = {"de", "del", "la", "las", "el", "los", "y", "i", "e", "l", "d", "les", "els", "o", "a", "en"}
 _SCOPE_ID_RE = re.compile(r"^[0-9a-f]{24}$")
+
+# Polling station (mesa) code, as parsed by the official website: municipality (5 digits),
+# district (2), section (3) and letter.
+POLLING_STATION_CODE_RE = re.compile(r"^(\d{5})(\d{2})(\d{3})([A-Z])$")
 
 # isCircuns / ic values: relation of a scope to the constituencies of an election.
 _RELATIONS = {2: "above", 1: "constituency", 10: "constituency", 0: "below", -1: "unrelated"}
@@ -860,6 +865,49 @@ def tally_winners(entries: Iterable[WinnerEntry]) -> list[WinnerTally]:
         row["seats"] += entry.winner_seats or 0
     rows = sorted(tally.values(), key=lambda r: (-r["territories_won"], -r["seats"], r["code"]))
     return [WinnerTally(**row) for row in rows]
+
+
+# ---------------------------------------------------------------------------
+# Polling stations
+# ---------------------------------------------------------------------------
+
+
+def parse_polling_station_code(code: Any) -> Optional[dict]:
+    """Parts of a polling station code (municipality, district, section, letter and label), or None."""
+    match = POLLING_STATION_CODE_RE.match(str(code or "").strip())
+    if match is None:
+        return None
+    municipality, district, section, letter = match.groups()
+    return {
+        "municipality_code": municipality,
+        "district": district,
+        "section": section,
+        "letter": letter,
+        "label": f"{district}-{section}-{letter}",
+    }
+
+
+def build_polling_stations(mapa: Any, source: str) -> list[PollingStation]:
+    """Polling stations of a 'getScopesLocalMesa' payload ('mapa' list), ignoring unknown fields."""
+    stations = []
+    for item in mapa or []:
+        if not isinstance(item, dict) or not item.get("codigo"):
+            continue
+        code = str(item["codigo"]).strip()
+        parts = parse_polling_station_code(code) or {}
+        escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else None
+        counted = _num(escrutinio.get("mesasEscrutadas"), source) if escrutinio else None
+        identity = item.get("id") if isinstance(item.get("id"), dict) else {}
+        stations.append(
+            PollingStation(
+                code=code,
+                name=str(item["nombre"]) if item.get("nombre") else None,
+                scope_id=str(identity["scopeId"]) if identity.get("scopeId") else None,
+                scrutinized=None if counted is None else counted > 0,
+                **parts,
+            )
+        )
+    return stations
 
 
 def phase_label(phase: int) -> str:

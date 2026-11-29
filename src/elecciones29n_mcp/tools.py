@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: EUPL-1.2
 """MCP tools of the elecciones29n server.
 
-Defines the MCP server instance, the instructions resource and the five tools:
+Defines the MCP server instance, the instructions resource and the tools:
 1. elecciones29n_get_status
 2. elecciones29n_search_scopes
 3. elecciones29n_get_scope_results
 4. elecciones29n_get_winners_map
 5. elecciones29n_list_parties
+6. elecciones29n_get_polling_stations
 
 The server is stateless (MCP 2026-07-28): tools are chained through the
 explicit 'scope_id' values that the search returns.
@@ -16,13 +17,14 @@ from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any, Optional
 
+import httpx
 from mcp.server.caching import CacheHint
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from . import __version__
-from .client import api_get_timed, api_get_versioned_timed, handle_api_error
+from .client import UnexpectedContentError, api_get_timed, api_get_versioned_timed, handle_api_error
 from .config import (
     BASE_URL,
     CATALOG_TTL,
@@ -39,11 +41,13 @@ from .config import (
 )
 from .models import (
     CIRCUNSCRIPCIONES,
+    GetPollingStationsInput,
     GetScopeResultsInput,
     GetWinnersMapInput,
     LevelInfo,
     ListPartiesInput,
     ListPartiesOutput,
+    PollingStationsOutput,
     ScopeHeader,
     ScopeMatch,
     ScopeResultsOutput,
@@ -61,6 +65,7 @@ from .utils import (
     build_children,
     build_constitution,
     build_count,
+    build_polling_stations,
     build_status_fields,
     build_turnout,
     build_winners,
@@ -86,6 +91,11 @@ def scope_data_path(scope_id: str, chamber: Chamber, moment: int, level: Optiona
     """Path of the scope data of one territory, with an optional children map level."""
     base = f"{_SCOPE_DATA}/getScopeData/{scope_id}/{chamber.order}/{chamber.elec}/{moment}"
     return f"{base}/0" if level is None else f"{base}/1/{level}"
+
+
+def local_polling_stations_path(scope_id: str, chamber: Chamber) -> str:
+    """Path of the polling stations (mesas) of a polling place (local)."""
+    return f"{_SCOPE_DATA}/getScopesLocalMesa/{scope_id}/{chamber.elec}"
 
 
 def winners_path(scope_id: str, chamber: Chamber, level: Any) -> str:
@@ -292,6 +302,13 @@ def _official_url(phase: int, chamber: str, scope_id: Optional[str], indexes: di
     return official_scope_url(WEB_URL, phase, CHAMBERS[route_chamber].slug, index)
 
 
+def _is_not_published(error: Optional[BaseException]) -> bool:
+    """True for the answers the website gives to data it has not published yet (404 / HTML page)."""
+    if isinstance(error, UnexpectedContentError):
+        return True
+    return isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+
+
 def _scope_node(index: NomenclatorIndex, scope_id: str, chamber: str) -> dict:
     node = index.get(scope_id)
     if node is None:
@@ -443,6 +460,7 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
 
     OPERATING NOTES:
     - Read 'parents' to pick the right homonym; ask the user if it is still ambiguous.
+    - Polling places (level 110 'local') feed 'elecciones29n_get_polling_stations'.
     - Never build a scope_id yourself."""
     _begin_reads()
     config = await _load_config()
@@ -481,6 +499,11 @@ async def elecciones29n_search_scopes(params: SearchScopesInput) -> SearchScopes
             "'child_levels' to break it down), or 'elecciones29n_get_winners_map' for the winner of "
             "each child territory."
         )
+        if any(scope.level == 110 for scope in scopes):
+            step += (
+                " For a polling place (level 110), call 'elecciones29n_get_polling_stations' to list its "
+                "polling stations."
+            )
         if total > len(scopes):
             step += f" Only {len(scopes)} of {total} matches are shown: refine the terms or add 'level'."
     return SearchScopesOutput(
@@ -899,5 +922,109 @@ async def elecciones29n_list_parties(params: ListPartiesInput) -> ListPartiesOut
             [CONFIG_PATH, PARTIES_PATH],
             phase=phase,
             chamber=params.chamber,
+        ),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool 6: polling stations of a polling place (getScopesLocalMesa)
+# ---------------------------------------------------------------------------
+
+# Level of the polling places (locales) in the nomenclator.
+LOCAL_LEVEL = 110
+
+
+@mcp.tool(
+    name="elecciones29n_get_polling_stations",
+    title="List 29N polling stations of a polling place",
+    annotations=_annotations("List 29N polling stations of a polling place"),
+)
+async def elecciones29n_get_polling_stations(params: GetPollingStationsInput) -> PollingStationsOutput:
+    """
+    Use this tool to list the polling stations (mesas) of ONE polling place (local electoral):
+    their codes, the short label the official website shows and whether each one has been
+    counted. The codes are the input of 'elecciones29n_get_tally_sheet'.
+
+    WHEN TO USE IT:
+    When the user asks about a specific polling place or polling station, or wants the tally
+    sheet (acta) of a polling station.
+
+    INPUT PARAMETERS (What it receives):
+    - params.scope_id (str, required): scope_id of a polling place (level 110), found with
+      'elecciones29n_search_scopes' and level=110 (or 'local').
+    - params.chamber ('congreso' default | 'senado').
+    - params.data_source ('auto' default | 'pro' | 'def'): source of the 'scrutinized' flags.
+
+    WHAT IT RETURNS:
+    - local and parents: the polling place and its enclosing territories.
+    - polling_stations: code (e.g. '2807903650A'), label ('03-650-A': district-section-letter),
+      name, scope_id, municipality_code, district, section, letter and 'scrutinized'.
+    - total, scrutinized_count, tally_sheets_available, next_step and source.
+
+    OPERATING NOTES:
+    - The website publishes this list late (often only after the count); until then the tool
+      says it is not published yet. This endpoint is inferred from the website code and has
+      not been validated live yet.
+    - It contains no votes: use 'elecciones29n_get_scope_results' for results."""
+    _begin_reads()
+    config = await _load_config()
+    status = build_status_fields(config)
+    phase = status["phase"]
+    source = _resolve_source(params.data_source, status)
+    indexes = await _load_indexes(config)
+    index = indexes[params.chamber]
+    node = _scope_node(index, params.scope_id, params.chamber)
+    if to_int(node.get("l")) != LOCAL_LEVEL:
+        raise ToolError(
+            f"'{node.get('n')}' is a {index.level_label(node.get('l'))}, not a polling place (level 110 "
+            "LOCAL). Call 'elecciones29n_search_scopes' with level=110 and the name of the polling place "
+            "(school, civic centre...) or of its municipality, and pass one of the scope_id values it returns."
+        )
+    chamber = CHAMBERS[params.chamber]
+    path = local_polling_stations_path(params.scope_id, chamber)
+    not_published = (
+        f"The polling stations of '{node.get('n')}' are not published yet by the results website. "
+        "They usually appear during or after the vote count: call 'elecciones29n_get_status' and try "
+        "again later."
+    )
+    try:
+        payload = await _fetch(path, _scope_ttl(config))
+    except ToolError as e:
+        if _is_not_published(e.__cause__):
+            raise ToolError(not_published) from e.__cause__
+        raise
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    stations = build_polling_stations(mapa, source)
+    if not stations:
+        raise ToolError(not_published)
+
+    available = status["scrutiny_records_available"]
+    scrutinized = sum(1 for station in stations if station.scrutinized)
+    if available:
+        step = (
+            "Call 'elecciones29n_get_tally_sheet' with the 'code' of a scrutinized polling station to get "
+            "its tally sheet (acta) as a PDF resource."
+        )
+    else:
+        step = (
+            "Tally sheets (actas) are not published yet (the website reports scrutinyRecordsAvailable="
+            "false): call 'elecciones29n_get_status' later."
+        )
+    return PollingStationsOutput(
+        chamber=params.chamber,
+        data_source=source,
+        local=index.to_ref(node),
+        parents=[index.to_ref(p) for p in index.parents(node)],
+        total=len(stations),
+        scrutinized_count=scrutinized,
+        polling_stations=stations,
+        tally_sheets_available=available,
+        next_step=step,
+        source=_source(
+            _official_url(phase, params.chamber, params.scope_id, indexes),
+            [path],
+            phase=phase,
+            chamber=params.chamber,
+            data_source=source,
         ),
     )

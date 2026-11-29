@@ -20,6 +20,7 @@ from elecciones29n_mcp.utils import (
     is_populated_apertura,
     normalize_text,
     official_scope_url,
+    parse_polling_station_code,
     pick,
     tally_winners,
 )
@@ -412,3 +413,11 @@ def test_night_constitution_placeholders_are_detected(load_fixture):
     assert is_populated_apertura(senate) is False
     assert is_populated_apertura(congress) is True
     assert is_populated_apertura(None) is False
+
+
+def test_polling_station_codes_are_parsed_like_the_website():
+    assert parse_polling_station_code("2807903650A") == {
+        "municipality_code": "28079", "district": "03", "section": "650", "letter": "A", "label": "03-650-A",
+    }
+    for invalid in ("28079036501", "2807903650a", "", None, "2807903650AB"):
+        assert parse_polling_station_code(invalid) is None
