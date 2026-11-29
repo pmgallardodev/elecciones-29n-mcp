@@ -935,3 +935,20 @@ def test_polling_places_have_no_official_page(api):
     stations = run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
     # The source page is the municipality's (index 5 in the fixture nomenclator), not the polling place's.
     assert stations.source.official_url == f"{WEB_URL}/avances/5"
+
+
+def test_count_next_step_leads_with_the_census_share_like_the_website(api):
+    # The website headline ("Totalizado") is the share of the census counted; the share of
+    # polling stations counted is higher early in the night (35.14 % vs 29.45 % in the audit).
+    api.phase = 2
+    night = read_fixture("scope_night_nacional_nomap")
+    escrutinio = night["scope"]["escrutinio"]
+    escrutinio["mesasEscrutadas"] = {"pro": 20000, "def": 0}
+    escrutinio["porcMesasEscrutadas"] = {"pro": 35.14, "def": 0.0}
+    escrutinio["porcCensoNocheEscrutado"] = {"pro": 29.45, "def": 0.0}
+    api.overrides[NIGHT_SPAIN] = night
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN, data_source="pro")))
+    assert result.count.census_counted_pct == 29.45 and result.count.counted_pct == 35.14
+    step = result.next_step
+    assert step.index("29.45% of the census counted") < step.index("35.14% of polling stations")
+    assert "census_counted_pct" in step

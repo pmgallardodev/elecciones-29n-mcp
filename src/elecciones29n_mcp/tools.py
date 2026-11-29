@@ -716,6 +716,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       figures ('count_published' true, 'phase_note' set, 'phase' unchanged). First results are
       usually published from 21:00 peninsular time (polls close in the Canary Islands).
     - While counting, always say which percentage has been counted and that figures are provisional.
+      The headline is 'count.census_counted_pct' (share of the census counted, the website
+      "Totalizado"); 'counted_pct' (share of polling stations) is secondary.
     - Report figures exactly as returned; do not round seats or invent missing values.
     - During the count, constitution and turnout come from the day snapshot published under the
       Congreso (common to both chambers); the 2023 baseline is always the definitive count
@@ -856,9 +858,20 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             "Call this tool again in a few minutes."
         )
     else:
+        if count.census_counted_pct is not None:
+            # The website headline ("Totalizado") is the share of the census counted.
+            stations = (
+                f" ({count.counted_pct}% of polling stations, secondary)" if count.counted_pct is not None else ""
+            )
+            progress = (
+                f"{count.census_counted_pct}% of the census counted{stations}. Give the census share "
+                "('census_counted_pct') as the headline percentage counted, as the website does."
+            )
+        else:
+            progress = f"{count.counted_pct}% of polling stations counted."
         steps.append(
-            f"{count.counted_pct}% of polling stations counted. Report votes, percentages and seats from "
-            f"'count.parties' as {DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
+            f"{progress} Report votes, percentages and seats from 'count.parties' as "
+            f"{DATA_SOURCE_LABELS[source]} results, stating the percentage counted."
         )
         if count.candidates:
             steps.append("'count.candidates' lists Senate candidates; elected=true marks the elected senators.")

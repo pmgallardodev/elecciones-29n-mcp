@@ -592,9 +592,14 @@ class CountInfo(CountTotals):
     updated_at: Optional[str] = None
     seats_at_stake: Optional[int] = Field(default=None, description="Seats elected in this territory (cargos).")
     polling_stations_counted: Optional[int] = None
-    counted_pct: Optional[float] = Field(default=None, description="Percentage of polling stations counted.")
+    counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of polling stations counted (secondary progress figure)."
+    )
     census_counted: Optional[int] = None
-    census_counted_pct: Optional[float] = None
+    census_counted_pct: Optional[float] = Field(
+        default=None,
+        description="Percentage of the census counted: the headline progress figure of the website ('Totalizado').",
+    )
     parties: list[PartyResult] = Field(
         default_factory=list,
         description="Current candidacies sorted by seats, then votes (placeholder rows without a code are excluded).",
