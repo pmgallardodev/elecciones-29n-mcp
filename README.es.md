@@ -37,7 +37,7 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 | **Protocolo** | Revisión MCP `2026-07-28` (sin estado); revisiones anteriores mediante el *handshake* `initialize` |
 | **Autenticación** | Ninguna, los datos son públicos |
 | **Cobertura** | Congreso y Senado: España, comunidades autónomas, provincias, islas, municipios, distritos municipales, locales electorales y sus mesas (actas en PDF) |
-| **Fases** | Constitución de mesas, avances de participación (14:00 y 18:00) y escrutinio (desde las 20:00) |
+| **Fases** | Constitución de mesas, avances de participación (14:00 y 18:00) y escrutinio (tras el cierre de las urnas; los primeros resultados suelen llegar desde las 21:00, hora peninsular) |
 | **Idioma** | Descripciones de las herramientas en inglés; nombres de territorios y candidaturas en español, tal como los publica la web |
 | **Referencia** | Cámaras, niveles, fases e identificadores en el [catálogo](Resources/Catalogue.es.md) |
 
@@ -377,7 +377,7 @@ Las pruebas usan copias recortadas de respuestas reales en `tests/fixtures/`, re
 | `Error 404` | Los datos aún no se han publicado en la fase actual o el identificador no existe. Comprobar la fase con `elecciones29n_get_status` y tomar el `scope_id` de `elecciones29n_search_scopes`. |
 | Una respuesta que no es JSON | La web devolvió una página de error HTML, normalmente para datos aún no publicados. Reintentar más tarde. |
 | Tiempos de espera o `Error 5xx` en la noche electoral | La web soporta mucha carga. El servidor ya reintenta; volver a probar en unos momentos. |
-| Sin resultados por candidatura o mapa de ganadores vacío | Es lo esperado antes de la fase 2 (las urnas cierran a las 20:00) o mientras `count.started` sea `false`. |
+| Sin resultados por candidatura o mapa de ganadores vacío | Es lo esperado antes de que se publique el escrutinio (los primeros resultados suelen llegar desde las 21:00 hora peninsular, al cerrar las urnas en Canarias) o mientras `count.started` sea `false`. Desde las 20:00 las herramientas también leen los datos del escrutinio aunque la configuración siga anunciando la fase 1, y marcan `count_published: true` cuando ya hay cifras. |
 | `Unknown scope_id` | El identificador no pertenece a la cámara elegida o se escribió a mano. Repetir la búsqueda con el mismo `chamber`. |
 | `incomplete configuration` | La web devolvió una configuración sin fase o sin origen de datos válidos. Suele ser un fallo pasajero: reintentar en unos 10 segundos. |
 | Mesas o actas `not published yet` | La web las publica tarde (normalmente después del escrutinio), y las actas solo cuando `scrutiny_records_available` es `true` en `elecciones29n_get_status`. |
