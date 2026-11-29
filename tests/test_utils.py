@@ -15,6 +15,7 @@ from elecciones29n_mcp.utils import (
     build_children,
     build_constitution,
     build_count,
+    build_downloads,
     build_status_fields,
     build_turnout,
     build_winners,
@@ -171,6 +172,74 @@ def test_build_status_fields_returns_active_alert_in_spanish(load_fixture):
     config = load_fixture("config_web")
     config["alert"] = {"isActive": True, "message": {"es": "Aviso oficial", "en": "Notice"}}
     assert build_status_fields(config)["alert"] == "Aviso oficial"
+
+
+BASE = "https://resultados.example.org"
+
+
+def test_build_downloads_is_empty_while_the_website_lists_no_links(load_fixture):
+    # Live sample: every group (dossier, app, polling-station results) has 'links': [].
+    assert build_downloads(load_fixture("config_web")["downloads"], BASE) == []
+    assert build_downloads(None, BASE) == []
+    assert build_downloads({"groups": "unexpected"}, BASE) == []
+
+
+def test_build_downloads_lists_published_files_with_chamber_source_and_format(load_fixture):
+    files = build_downloads(load_fixture("synthetic_config_downloads"), BASE)
+    assert [f.model_dump() for f in files] == [
+        {
+            "group": "dossier",
+            "group_title": "Descarga dossier",
+            "title": "Dossier de resultados provisionales (PDF)",
+            "chamber": None,
+            "data_source": "pro",
+            "constituency_code": None,
+            "format": "PDF",
+            "url": f"{BASE}/descargas/dossier/pro/dossier_29N.pdf",
+        },
+        {
+            "group": "resultados",
+            "group_title": "Resultados de mesa",
+            "title": "Resultados de mesa Congreso",
+            "chamber": "congreso",
+            "data_source": "pro",
+            "constituency_code": None,
+            "format": "ZIP",
+            "url": f"{BASE}/descargas/resultados/pro/congreso/mesas_congreso.zip",
+        },
+        {
+            "group": "resultados",
+            "group_title": "Resultados de mesa",
+            "title": "Resultados de mesa Senado",
+            "chamber": "senado",
+            "data_source": "pro",
+            "constituency_code": "28",
+            "format": "CSV",
+            "url": f"{BASE}/descargas/resultados/pro/senado/mesas_senado_28.csv",
+        },
+    ]
+
+
+def test_build_downloads_keeps_only_links_on_the_official_website():
+    downloads = {
+        "groups": [
+            {
+                "id": "resultados",
+                "title": {"es": "Resultados de mesa"},
+                "links": [
+                    "not-a-link",
+                    {"id": "a", "title": {"es": "Sin ruta"}},
+                    {"id": "b", "title": {"es": "Externo"}, "path": "https://example.com/x.zip"},
+                    {"id": "c", "title": {"es": "Sin esquema"}, "path": "//example.com/x.zip"},
+                    {"id": "d", "title": {"es": "Relativo"}, "path": "descargas/x.zip"},
+                    {"id": "e", "title": {"es": "Formato en el título (XLSX)"}, "path": "/descargas/Mesas 29N"},
+                ],
+            }
+        ]
+    }
+    (only,) = build_downloads(downloads, BASE)
+    assert only.url == f"{BASE}/descargas/Mesas%2029N"
+    assert (only.format, only.chamber, only.data_source) == ("XLSX", None, None)
 
 
 def test_build_constitution_and_turnout(load_fixture):

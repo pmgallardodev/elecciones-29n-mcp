@@ -128,6 +128,35 @@ def test_status_says_the_turnout_update_number_is_only_indicative(api):
     assert "lag" in status.next_step
 
 
+def test_status_says_the_official_downloads_are_not_published_yet(api):
+    status = run(tools.elecciones29n_get_status())
+    assert status.downloads == []
+    assert "not published yet" in status.downloads_note.lower()
+    assert "Resultados de mesa" not in status.next_step
+
+
+def test_status_lists_the_official_downloads_once_they_are_published(api):
+    api.phase = 2
+    api.config_changes["downloads"] = read_fixture("synthetic_config_downloads")
+    status = run(tools.elecciones29n_get_status())
+    assert [(f.group, f.chamber, f.data_source) for f in status.downloads] == [
+        ("dossier", None, "pro"), ("resultados", "congreso", "pro"), ("resultados", "senado", "pro"),
+    ]
+    assert all(f.url.startswith(f"{WEB_URL}/descargas/") for f in status.downloads)
+    assert status.downloads_note == "Ficheros oficiales de resultados"
+    assert "Resultados de mesa" in status.next_step
+    assert "per-polling-station results files" in status.next_step
+
+
+def test_status_does_not_announce_polling_station_files_for_other_downloads(api):
+    downloads = read_fixture("synthetic_config_downloads")
+    downloads["groups"] = [g for g in downloads["groups"] if g["id"] != "resultados"]
+    api.config_changes["downloads"] = downloads
+    status = run(tools.elecciones29n_get_status())
+    assert [f.group for f in status.downloads] == ["dossier"]
+    assert "Resultados de mesa" not in status.next_step
+
+
 @pytest.mark.parametrize(
     "config", [{}, {"numeroDeFase": 9, "source": "pro"}, {"numeroDeFase": 2}]
 )

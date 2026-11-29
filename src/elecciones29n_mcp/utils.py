@@ -15,6 +15,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 from typing import Any, Callable, Collection, Iterable, Optional, Sequence, TypeVar
+from urllib.parse import quote
 
 from .config import CHAMBERS, CURRENT_CALL, PHASE_LABELS, PHASE_WEB_SECTION, PREVIOUS_CALL
 from .models import (
@@ -27,6 +28,7 @@ from .models import (
     CountInfo,
     CountTotals,
     DataVersions,
+    DownloadFile,
     LastSeat,
     LevelInfo,
     PartyBrief,
@@ -574,6 +576,109 @@ def build_status_fields(config: dict) -> dict:
             parties=to_int(config.get("versionPartidosColor")),
         ),
     }
+
+
+# ---------------------------------------------------------------------------
+# Official downloads (getConfig 'downloads')
+# ---------------------------------------------------------------------------
+
+DOWNLOADS_NOT_PUBLISHED = (
+    "Not published yet: the website lists no official download files (results dossier, results "
+    "app or 'Resultados de mesa' polling-station results files)."
+)
+_DOWNLOAD_SOURCES = ("pro", "def")
+_DOWNLOAD_CHAMBERS = ("congreso", "senado")
+_FILE_EXTENSION_RE = re.compile(r"\.([a-z0-9]+)(?:[?#]|$)", re.IGNORECASE)
+# Format given at the end of a title, as the website reads it: "Resultados (ZIP)".
+_TITLE_FORMAT_RE = re.compile(r"\(([A-Za-z0-9]{2,5})\)\s*$")
+# Constituency code at the end of a per-constituency file name: "..._28.csv".
+_CONSTITUENCY_FILE_RE = re.compile(r"_(\d+)\.[^/_]*$")
+
+
+def _spanish_text(value: Any) -> Optional[str]:
+    """Spanish text of a {language: text} map (another language only as a fallback)."""
+    if not isinstance(value, dict):
+        return None
+    for text in (value.get("es"), *value.values()):
+        if isinstance(text, str) and text.strip():
+            return text.strip()
+    return None
+
+
+def _website_url(base_url: str, path: Any) -> Optional[str]:
+    """URL of a path of the website itself; None for anything else (the website builds every
+    download URL from its own base path, so external or relative values are not links)."""
+    if not isinstance(path, str) or not path.startswith("/") or path.startswith("//"):
+        return None
+    if "\\" in path or any(ord(c) < 32 or c == "\x7f" for c in path):
+        return None
+    return base_url.rstrip("/") + quote(path, safe="/%:@!$&'()*+,;=-._~?#")
+
+
+def _download_folder(path: str, folders: list[str]) -> str:
+    """Folder a link is filed under, as the website does: the longest folder path that ends
+    the link directory ('' when none does)."""
+    directory = path[: path.rfind("/")]
+    return max((f for f in folders if directory.endswith(f"/{f}")), key=len, default="")
+
+
+def _download_format(path: str, title: Optional[str]) -> Optional[str]:
+    match = _FILE_EXTENSION_RE.search(path) or _TITLE_FORMAT_RE.search(title or "")
+    return match.group(1).upper() if match else None
+
+
+def build_downloads(downloads: Any, base_url: str) -> list[DownloadFile]:
+    """Official download files of the 'downloads' object of '/backend-difu/web/getConfig'.
+
+    Only links with a path on the website itself are kept; groups whose 'links' are empty
+    (the files are not published yet) add nothing. Anything malformed is skipped, never raised:
+    the downloads never decide which results are read.
+    """
+    groups = downloads.get("groups") if isinstance(downloads, dict) else None
+    if not isinstance(groups, list):
+        return []
+    files = []
+    for group in groups:
+        if not isinstance(group, dict) or not isinstance(group.get("links"), list):
+            continue
+        group_id = group.get("id")
+        if not isinstance(group_id, str) or not group_id:
+            continue
+        raw_folders = group.get("folders")
+        folders = [
+            f["path"] for f in (raw_folders if isinstance(raw_folders, list) else [])
+            if isinstance(f, dict) and isinstance(f.get("path"), str) and f["path"]
+        ]
+        for link in group["links"]:
+            if not isinstance(link, dict):
+                continue
+            path = link.get("path")
+            url = _website_url(base_url, path)
+            if url is None:
+                continue
+            segments = _download_folder(path, folders).split("/")
+            title = _spanish_text(link.get("title"))
+            code = _CONSTITUENCY_FILE_RE.search(path) if link.get("codeForName") is True else None
+            files.append(
+                DownloadFile(
+                    group=group_id,
+                    group_title=_spanish_text(group.get("title")),
+                    title=title,
+                    chamber=next((s for s in _DOWNLOAD_CHAMBERS if s in segments), None),
+                    data_source=next((s for s in _DOWNLOAD_SOURCES if s in segments), None),
+                    constituency_code=code.group(1) if code else None,
+                    format=_download_format(path, title),
+                    url=url,
+                )
+            )
+    return files
+
+
+def build_downloads_note(downloads: Any, files: list[DownloadFile]) -> Optional[str]:
+    """'Not published yet' without files; otherwise the website's own notice, if any."""
+    if not files:
+        return DOWNLOADS_NOT_PUBLISHED
+    return _spanish_text(downloads.get("notice")) if isinstance(downloads, dict) else None
 
 
 # ---------------------------------------------------------------------------

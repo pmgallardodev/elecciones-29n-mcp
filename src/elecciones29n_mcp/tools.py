@@ -78,6 +78,8 @@ from .utils import (
     build_children,
     build_constitution,
     build_count,
+    build_downloads,
+    build_downloads_note,
     build_party_territory,
     build_polling_stations,
     build_status_fields,
@@ -557,12 +559,18 @@ async def elecciones29n_get_status() -> StatusOutput:
     - active_data_source: 'pro' (provisional, election night) or 'def' (definitive).
     - is_open, polling_active, polling_interval_seconds: publication state of the website.
     - alert: official alert message in Spanish, if one is active. Relay it to the user.
+    - downloads: official download files once the website publishes them (empty until then):
+      group ('resultados' = 'Resultados de mesa', the official per-polling-station results
+      files; 'dossier'; 'electron' = results app), title, chamber, data_source ('pro'/'def'),
+      constituency_code (per-constituency files), format and url.
+    - downloads_note: 'not published yet' when there are no downloads, else the website's notice.
     - versions: data versions announced by the website.
     - next_step: what to call next.
     - source: attribution (official website, URL, phase, fetch time). Always cite it.
 
     OPERATING NOTES:
     - The figures change during election night: re-check the status before reporting a final result.
+    - The download files are for the user to open; these tools do not read their contents.
     - Then use 'elecciones29n_search_scopes' to find the territory the user asks about."""
     _begin_reads()
     config = await _load_config()
@@ -593,8 +601,17 @@ async def elecciones29n_get_status() -> StatusOutput:
         )
     if fields["alert"]:
         step = f"Relay the official alert to the user. {step}"
+    downloads = build_downloads(config.get("downloads"), WEB_URL)
+    if any(f.group == "resultados" for f in downloads):
+        step = (
+            f"{step} The 'Resultados de mesa' files in 'downloads' (group 'resultados') are the "
+            "official per-polling-station results files: give the user their URLs when they ask for "
+            "polling-station detail or the raw results files."
+        )
     return StatusOutput(
         **fields,
+        downloads=downloads,
+        downloads_note=build_downloads_note(config.get("downloads"), downloads),
         next_step=step,
         source=_source(
             official_scope_url(WEB_URL, phase, CHAMBERS["congreso"].slug, None),

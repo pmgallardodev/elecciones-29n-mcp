@@ -466,6 +466,35 @@ class DataVersions(BaseModel):
     parties: Optional[int] = None
 
 
+class DownloadFile(BaseModel):
+    """An official download file listed by the results website (its 'Descargas' page)."""
+
+    group: str = Field(
+        description=(
+            "Download group id: 'resultados' ('Resultados de mesa', the official per-polling-station "
+            "results files), 'dossier' (results dossier) or 'electron' (results app)."
+        )
+    )
+    group_title: Optional[str] = Field(default=None, description="Group title shown by the website (Spanish).")
+    title: Optional[str] = Field(default=None, description="File title listed by the website (Spanish).")
+    chamber: Optional[ChamberName] = Field(
+        default=None, description="Chamber of the file, when the website files it under one."
+    )
+    data_source: Optional[DataSource] = Field(
+        default=None,
+        description="'pro' provisional or 'def' definitive, when the website files it under one.",
+    )
+    constituency_code: Optional[str] = Field(
+        default=None,
+        description="Code of the constituency the file covers (from its file name), for per-constituency files.",
+    )
+    format: Optional[str] = Field(
+        default=None,
+        description="File format from its extension or title (e.g. 'ZIP', 'CSV', 'PDF'); no MIME type is given.",
+    )
+    url: str = Field(description="Download URL on the official results website.")
+
+
 class StatusOutput(BaseModel):
     """Current state of the official results publication."""
 
@@ -486,6 +515,14 @@ class StatusOutput(BaseModel):
     alert: Optional[str] = Field(default=None, description="Active official alert message (Spanish), if any.")
     scrutiny_records_available: Optional[bool] = Field(
         default=None, description="Whether polling-station tally records are published."
+    )
+    downloads: list[DownloadFile] = Field(
+        default_factory=list,
+        description="Official download files published by the website. Empty until they are published.",
+    )
+    downloads_note: Optional[str] = Field(
+        default=None,
+        description="'Not published yet' when there are no downloads; otherwise the website's notice, if any.",
     )
     versions: DataVersions
     next_step: str

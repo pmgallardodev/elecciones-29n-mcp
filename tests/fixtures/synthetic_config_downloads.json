@@ -1,0 +1,57 @@
+{
+  "_note": "Synthetic 'downloads' object of /backend-difu/web/getConfig with published links (live links were still empty). Groups and folders are copied from config_web.json; each link follows the website config schema {id, title, path, codeForName?}, with the folder taken from the longest folder path that ends the link directory.",
+  "origin": "https://resultados.29neleccionesgenerales.es",
+  "notice": {"es": "Ficheros oficiales de resultados", "en": "Official results files"},
+  "groups": [
+    {
+      "id": "dossier",
+      "title": {"es": "Descarga dossier", "en": "Dossier download"},
+      "folders": [
+        {"path": "pro", "title": {"es": "Provisionales", "en": "Provisionales"}},
+        {"path": "def", "title": {"es": "Definitivos", "en": "Definitivos"}}
+      ],
+      "links": [
+        {
+          "id": "dossier-pro",
+          "title": {"es": "Dossier de resultados provisionales (PDF)", "en": "Provisional results dossier (PDF)"},
+          "path": "/descargas/dossier/pro/dossier_29N.pdf"
+        }
+      ]
+    },
+    {
+      "id": "electron",
+      "title": {"es": "Aplicación de consulta", "en": "Results app"},
+      "folders": [
+        {"path": "pro", "title": {"es": "Provisionales", "en": "Provisionales"}},
+        {"path": "def", "title": {"es": "Definitivos", "en": "Definitivos"}}
+      ],
+      "links": []
+    },
+    {
+      "id": "resultados",
+      "title": {"es": "Resultados de mesa", "en": "Polling station results"},
+      "disclaimer": {"es": "Texto de condiciones de uso.", "en": "Terms of use."},
+      "folders": [
+        {"path": "pro", "title": {"es": "Provisionales", "en": "Provisionales"}},
+        {"path": "pro/congreso", "title": {"es": "Congreso", "en": "Congreso"}, "color": "blue"},
+        {"path": "pro/senado", "title": {"es": "Senado", "en": "Senado"}, "color": "amber"},
+        {"path": "def", "title": {"es": "Definitivos", "en": "Definitivos"}},
+        {"path": "def/congreso", "title": {"es": "Congreso", "en": "Congreso"}, "color": "blue"},
+        {"path": "def/senado", "title": {"es": "Senado", "en": "Senado"}, "color": "amber"}
+      ],
+      "links": [
+        {
+          "id": "mesas-congreso-pro",
+          "title": {"es": "Resultados de mesa Congreso", "en": "Congreso polling station results"},
+          "path": "/descargas/resultados/pro/congreso/mesas_congreso.zip"
+        },
+        {
+          "id": "mesas-senado-pro-28",
+          "title": {"es": "Resultados de mesa Senado", "en": "Senado polling station results"},
+          "path": "/descargas/resultados/pro/senado/mesas_senado_28.csv",
+          "codeForName": true
+        }
+      ]
+    }
+  ]
+}
