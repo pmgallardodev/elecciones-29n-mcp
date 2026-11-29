@@ -45,6 +45,10 @@
       "scope_count_full_children_map90.json": {
         "path": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/1/2/1/1/90",
         "note": "2026-11-29 night, Madrid Congreso with its municipalities (full children route, contract name getScopeDataWithMap); 4 children (ACEBEDA (LA), AJALVIR, ALCOBENDAS, MADRID), party rows cut to the best 4 by votes, 2023 party lists of the '...Ant' entries emptied, children parents removed"
+      },
+      "home_congreso_count.json": {
+        "path": "/backend-difu/scope/data/getHome/2",
+        "note": "2026-11-29 night, Congreso home payload (España scope object with its provinces in 'mapa'); 3 provinces (ILLES BALEARS, A CORUÑA, MADRID), party rows cut to the best 5 by votes, 2023 party lists of the '...Ant' entries emptied, children parents removed"
       }
     }
   }

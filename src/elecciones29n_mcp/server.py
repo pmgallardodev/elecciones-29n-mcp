@@ -6,13 +6,14 @@ Entry point of the package. The server logic is split into modules:
 - client.py / cache.py: HTTP client for the results API and TTL cache.
 - models.py: Pydantic input and output models of the tools.
 - utils.py: nomenclator search, {pro, def} value selection and payload normalizers.
-- tools.py: the MCP server instance, the resources and the seven tools.
+- tools.py: the MCP server instance, the resources and the tools.
 
 Available tools (stateless; chain them with the 'scope_id' values they return):
 1. elecciones29n_get_status: current phase, turnout update, data source and versions.
 2. elecciones29n_search_scopes: find territories (country, region, province, municipality...).
 3. elecciones29n_get_scope_results: constitution, turnout and count results of one territory.
 4. elecciones29n_get_winners_map: winning party of every child territory.
+   elecciones29n_get_party_breakdown: one candidacy's Congreso results in every province.
 5. elecciones29n_list_parties: candidacies (name, acronym, color) of the 29N call.
 6. elecciones29n_get_polling_stations: polling stations of one polling place.
 7. elecciones29n_get_tally_sheet: tally sheet metadata of one polling station; the PDF is

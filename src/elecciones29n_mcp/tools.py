@@ -6,6 +6,7 @@ Defines the MCP server instance, the instructions resource and the tools:
 2. elecciones29n_search_scopes
 3. elecciones29n_get_scope_results
 4. elecciones29n_get_winners_map
+   elecciones29n_get_party_breakdown (one candidacy in every province, Congreso)
 5. elecciones29n_list_parties
 6. elecciones29n_get_polling_stations
 7. elecciones29n_get_tally_sheet (plus the PDF resource template elecciones29n://tally-sheet/...)
@@ -48,14 +49,16 @@ from .config import (
 )
 from .models import (
     CIRCUNSCRIPCIONES,
+    GetPartyBreakdownInput,
     GetPollingStationsInput,
     GetScopeResultsInput,
     GetTallySheetInput,
     GetWinnersMapInput,
     LevelInfo,
     ListPartiesInput,
-    PartyFocus,
     ListPartiesOutput,
+    PartyBreakdownOutput,
+    PartyFocus,
     PollingStationsOutput,
     ScopeHeader,
     ScopeMatch,
@@ -75,6 +78,7 @@ from .utils import (
     build_children,
     build_constitution,
     build_count,
+    build_party_territory,
     build_polling_stations,
     build_status_fields,
     build_turnout,
@@ -85,6 +89,7 @@ from .utils import (
     official_scope_url,
     parse_polling_station_code,
     phase_label,
+    sort_breakdown,
     sort_children,
     sort_winners,
     tally_winners,
@@ -117,9 +122,36 @@ def tally_sheet_path(mesa_code: str, chamber: Chamber) -> str:
     return f"{_SCOPE_DATA}/getImagen/{mesa_code}/{chamber.elec}"
 
 
+def home_path(chamber: Chamber) -> str:
+    """Home payload of a chamber: España with its children and every candidacy (the website home request)."""
+    return f"{_SCOPE_DATA}/getHome/{chamber.elec}"
+
+
+# Children level of the Congreso home payload: the provinces (constituencies) of España.
+HOME_CHILDREN_LEVEL = 30
+
+
 def full_children_path(scope_id: str, chamber: Chamber, level: int) -> str:
-    """Night data of a scope with every candidacy of each child (contract name getScopeDataWithMap)."""
+    """Night data of a scope with every candidacy of each child.
+
+    For the provinces of España in the Congreso it is the home payload, which the website requests
+    (warm in the CDN) and which also carries the constitution and turnout updates; otherwise the
+    full children route (contract name getScopeDataWithMap), which the website does not use at night.
+    """
+    if chamber.key == "congreso" and scope_id == NATIONAL_SCOPE_ID and level == HOME_CHILDREN_LEVEL:
+        return home_path(chamber)
     return scope_data_path(scope_id, chamber, PHASE_MOMENT[2], level)
+
+
+def _is_home(path: str) -> bool:
+    return f"{_SCOPE_DATA}/getHome/" in path
+
+
+def _as_scope_payload(payload: Any) -> Any:
+    """The home payload (a scope object with 'mapa') in the {'scope', 'mapa'} shape of the scope routes."""
+    if isinstance(payload, dict) and "scope" not in payload and isinstance(payload.get("escrutinio"), dict):
+        return {"scope": payload, "mapa": payload.get("mapa")}
+    return payload
 
 
 def _is_summary_map(path: str) -> bool:
@@ -744,6 +776,9 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     - params.children_detail ('summary' default | 'full'): at night, 'full' reads every candidacy of
       each child with its 2023 share and change, plus census, polling stations counted and totals.
       It is several times larger: combine it with children_party and a small children_limit.
+      For the Congreso provinces of España it is read from the website home payload (one request
+      that also carries the constitution and turnout); for one candidacy in every province,
+      'elecciones29n_get_party_breakdown' is shorter.
 
     WHAT IT RETURNS:
     - scope: name, official territory code, level, census, polling stations, parents and child_levels.
@@ -891,10 +926,18 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     else:
         # Night payloads carry no turnout ('avances' is null) and the Senado ones only
         # placeholder zeros for the constitution: read both from the Congreso day snapshot.
+        # The Congreso home payload carries both, so no other request is needed.
         day_path = scope_data_path(params.scope_id, CHAMBERS["congreso"], 0)
-        day_scope, day_error = await _day_snapshot(day_path, ttl)
+        home_day = _is_home(path) and is_populated_apertura(scope.get("apertura")) and isinstance(
+            scope.get("avances"), dict
+        )
+        if home_day:
+            day_scope, day_error = scope, None
+        else:
+            day_scope, day_error = await _day_snapshot(day_path, ttl)
+            if day_scope is not None:
+                paths.append(day_path)
         if day_scope is not None:
-            paths.append(day_path)
             constitution = build_constitution(day_scope.get("apertura"), source)
             turnout = build_turnout(day_scope.get("avances"), source)
         else:
@@ -1072,7 +1115,8 @@ async def _night_read(
     warning = None
     if fallback is not None:
         try:
-            return await _fetch(path, ttl), path, None
+            payload = await _fetch(path, ttl)
+            return (_as_scope_payload(payload) if _is_home(path) else payload), path, None
         except ToolError as e:
             warning = (
                 f"The full children data could not be read now ({_failure_class(e)}): the summary map is returned "
@@ -1278,6 +1322,143 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         phase_note=_phase_lag_note(status) if lagging else None,
         next_step=step,
         source=_source(official_url, [path], phase=phase, chamber=params.chamber, data_source=source),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tool: party breakdown by province (getHome)
+# ---------------------------------------------------------------------------
+
+
+@mcp.tool(
+    name="elecciones29n_get_party_breakdown",
+    title="Get one 29N party in every province",
+    annotations=_annotations("Get one 29N party in every province"),
+)
+async def elecciones29n_get_party_breakdown(params: GetPartyBreakdownInput) -> PartyBreakdownOutput:
+    """
+    Use this tool to get ONE candidacy's Congreso results in España and in every province (plus
+    Ceuta and Melilla) at once: votes, percentage, seats, rank and the change vs 2023 in each.
+
+    WHEN TO USE IT:
+    During or after the vote count, for questions like "how is PSOE doing in each province",
+    "where did Vox gain most", "in which provinces did PP win seats". It reads a single request
+    (the one the website home makes), so prefer it to one 'elecciones29n_get_scope_results' call
+    per province.
+
+    INPUT PARAMETERS (What it receives):
+    - params.party (str, required): code, acronym or name words ('PP', 'PSOE', 'Vox'). It is
+      resolved to its group (agrupación): PSOE includes PSC, PSdeG-PSOE, PSE-EE (PSOE)...
+    - params.chamber ('congreso' default): the Senado is not supported (votes per candidate).
+    - params.data_source ('auto' default | 'pro' | 'def').
+    - params.sort_by (optional): 'name', 'votes_pct', 'seats', 'delta_votes_pct' or
+      'census_counted_pct'; params.order ('asc' | 'desc', default 'desc' except 'name').
+
+    WHAT IT RETURNS:
+    - party: the resolved candidacy and the 'codes' of its group.
+    - national and territories[]: per territory 'census_counted_pct', 'seats_at_stake' and
+      'result' (the brand of the group that runs there: code, acronym, votes, votes_pct, seats,
+      rank, previous_votes_pct = 2023 share from the definitive count, delta_votes_pct,
+      delta_seats); 'result' is null where the group has no votes or seats.
+    - count_started, count_published, total, next_step and source.
+
+    OPERATING NOTES:
+    - Always state the percentage counted ('census_counted_pct') with each figure.
+    - Before the count is published it returns no territories: never infer results from turnout."""
+    _begin_reads()
+    config = await _load_config()
+    status = build_status_fields(config)
+    phase = status["phase"]
+    source = _resolve_source(params.data_source, status)
+    if params.chamber != "congreso":
+        raise ToolError(
+            "The party breakdown is only available for the Congreso: the Senado publishes votes per candidate, "
+            "not per party. For Senate seats per constituency call 'elecciones29n_get_scope_results' on España "
+            "with chamber='senado', children_level=30 and children_party, or 'elecciones29n_get_winners_map' "
+            "with level='circunscripciones'."
+        )
+    chamber = CHAMBERS["congreso"]
+    focus = await _party_focus(config, chamber, params.party)
+    indexes = await _load_indexes(config)
+    index = indexes["congreso"]
+    path = home_path(chamber)
+    ttl = _scope_ttl(config)
+    payload = None
+    if phase == 2:
+        payload = await _fetch(path, ttl)
+    elif _night_probe_due(phase):
+        # The configuration can lag behind the count: probe the home payload (best effort).
+        payload = await _probe(path, ttl)
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    if phase == 2 and not isinstance(mapa, list):
+        raise _unexpected_shape("the national results by province")
+    national = None
+    territories = []
+    if isinstance(mapa, list):
+        parties = await _load_parties(config)
+        national = build_party_territory(payload, source, parties, chamber.elec, index, focus.codes)
+        territories = [
+            build_party_territory(item, source, parties, chamber.elec, index, focus.codes)
+            for item in mapa if isinstance(item, dict)
+        ]
+    started = bool(national and national.count_started) or any(t.count_started for t in territories)
+    lagging = phase != 2 and started
+    shown = not (isinstance(payload, dict) and payload.get("showEscrutinio") is False)
+    official_url = _official_url(2 if phase == 2 or lagging else phase, "congreso", NATIONAL_SCOPE_ID, indexes)
+    common = {
+        "chamber": "congreso",
+        "phase": phase,
+        "phase_label": status["phase_label"],
+        "data_source": source,
+        "party": focus,
+    }
+    if phase != 2 and not lagging:
+        return PartyBreakdownOutput(
+            **common,
+            count_started=False,
+            total=0,
+            next_step=(
+                f"The vote count has not started (current phase: {status['phase_label']}). {COUNT_TIMING} "
+                "Do not guess party results; call this tool or 'elecciones29n_get_status' again later."
+            ),
+            source=_source(
+                official_url, [path] if payload is not None else [CONFIG_PATH],
+                phase=phase, chamber="congreso", data_source=source,
+            ),
+        )
+    sort_order = params.order or default_sort_order(params.sort_by) if params.sort_by is not None else None
+    territories = _sorted(territories, sort_breakdown, params.sort_by, params.order)
+    label = focus.acronym or focus.code
+    if not started:
+        step = "Counting has not produced results yet: do not report party results. Call this tool again later."
+    else:
+        step = (
+            f"Report {label} in each province with its 'census_counted_pct' ({DATA_SOURCE_LABELS[source]} results). "
+            "'result.code' is the brand of the group that runs there; 'previous_votes_pct' is the 2023 share "
+            "(definitive count) and 'delta_votes_pct' / 'delta_seats' the changes as published. A null 'result' "
+            "means no candidacy of the group has votes or seats there, not zero."
+        )
+        if not shown:
+            step = (
+                "The official website does not display this count (showEscrutinio=false): do not present these "
+                f"figures as published results. {step}"
+            )
+        if params.sort_by is not None:
+            step += f" Provinces are sorted by '{params.sort_by}' ({sort_order}); those without it come last."
+        if lagging:
+            step = f"{_phase_lag_note(status)} {step}"
+    return PartyBreakdownOutput(
+        **common,
+        count_started=started,
+        count_published=started and shown,
+        national=national,
+        total=len(territories),
+        sort_by=params.sort_by,
+        order=sort_order,
+        territories=territories,
+        phase_note=_phase_lag_note(status) if lagging else None,
+        next_step=step,
+        source=_source(official_url, [path], phase=phase, chamber="congreso", data_source=source),
     )
 
 

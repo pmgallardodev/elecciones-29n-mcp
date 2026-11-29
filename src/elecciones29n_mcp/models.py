@@ -78,6 +78,7 @@ WinnerSortKey = Literal[
     "party_votes_pct",
     "last_seat_votes_short",
 ]
+BreakdownSortKey = Literal["name", "votes_pct", "seats", "delta_votes_pct", "census_counted_pct"]
 SortOrder = Literal["asc", "desc"]
 # Sort keys whose natural order is ascending (alphabetical, closest last-seat races first).
 ASCENDING_SORT_KEYS = frozenset({"name", "last_seat_votes_short"})
@@ -317,6 +318,34 @@ class GetWinnersMapInput(_InputModel):
         if self.sort_by in PARTY_SORT_KEYS and self.party is None:
             raise ValueError(f"sort_by='{self.sort_by}' needs 'party' (e.g. 'PP').")
         return self
+
+
+class GetPartyBreakdownInput(_InputModel):
+    """Parameters for reading one candidacy's results in every province."""
+
+    party: PartyQuery = Field(
+        ...,
+        description=(
+            "Candidacy to break down: its code, acronym or words of its name (e.g. 'PP', 'PSOE', 'Vox'). "
+            "It is resolved to its group (agrupación), so regional brands count (PSOE includes PSC)."
+        ),
+    )
+    chamber: ChamberName = Field(
+        default="congreso",
+        description="Only 'congreso': the Senado publishes votes per candidate, not per party.",
+    )
+    data_source: DataSourceChoice = Field(
+        default="auto",
+        description="'auto' (default, active source), 'pro' (provisional) or 'def' (definitive).",
+    )
+    sort_by: Optional[BreakdownSortKey] = Field(
+        default=None,
+        description=(
+            "Optional order of the provinces (default: the website order): 'name', 'votes_pct', 'seats', "
+            "'delta_votes_pct' (change in points vs 2023) or 'census_counted_pct'."
+        ),
+    )
+    order: Optional[SortOrder] = Field(default=None, description=_SORT_ORDER_DESCRIPTION)
 
 
 class GetPollingStationsInput(_InputModel):
@@ -1113,6 +1142,60 @@ class WinnersMapOutput(BaseModel):
         default=None,
         description="Set when the count is published although the configuration announces an earlier phase.",
     )
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Party breakdown
+# ---------------------------------------------------------------------------
+
+
+class PartyTerritory(BaseModel):
+    """One candidacy group in one territory (España or a province)."""
+
+    scope_id: str
+    code: Optional[str] = None
+    name: str
+    level: int
+    level_label: str
+    count_started: bool = Field(description="True once the selected source shows counted figures here.")
+    census_counted_pct: Optional[float] = Field(
+        default=None, description="Percentage of the census counted here: state it with the figures."
+    )
+    seats_at_stake: Optional[int] = None
+    result: Optional[ChildPartyResult] = Field(
+        default=None,
+        description=(
+            "The candidacy of the group that runs here ('code', e.g. PSC in Barcelona) with votes, %, seats, "
+            "rank, its 2023 share ('previous_votes_pct', definitive) and the changes. None when no candidacy "
+            "of the group has votes or seats here yet (or none runs here)."
+        ),
+    )
+
+
+class PartyBreakdownOutput(BaseModel):
+    """Results of one candidacy group in España and in every province (Congreso)."""
+
+    chamber: ChamberName
+    phase: int
+    phase_label: str
+    data_source: DataSource
+    party: PartyFocus
+    count_started: bool
+    count_published: bool = Field(
+        default=False,
+        description=(
+            "True when the selected source already publishes count figures and the website shows them. It can "
+            "be true while 'phase' still announces an earlier phase."
+        ),
+    )
+    national: Optional[PartyTerritory] = Field(default=None, description="The group in España as a whole.")
+    total: int = Field(description="Number of provinces (constituencies) returned.")
+    sort_by: Optional[BreakdownSortKey] = None
+    order: Optional[SortOrder] = None
+    territories: list[PartyTerritory] = Field(default_factory=list, description="Every province (and Ceuta, Melilla).")
+    phase_note: Optional[str] = None
     next_step: str
     source: SourceAttribution
 

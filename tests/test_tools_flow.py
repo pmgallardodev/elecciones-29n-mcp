@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 import httpx
 import pytest
-from conftest import catalog_payload, read_fixture
+from conftest import EXTRA_CONGRESO_PARTIES, catalog_payload, read_fixture
 from mcp import Client
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.shared.exceptions import MCPError
@@ -23,6 +23,7 @@ from mcp.types import INVALID_PARAMS, CallToolResult
 from elecciones29n_mcp import tools
 from elecciones29n_mcp.config import WEB_URL
 from elecciones29n_mcp.models import (
+    GetPartyBreakdownInput,
     GetPollingStationsInput,
     GetScopeResultsInput,
     GetTallySheetInput,
@@ -333,12 +334,13 @@ def test_tools_are_listed_with_output_schemas_and_read_only_annotations(api):
 
     listed, resources, templates, manual = run(scenario())
     by_name = {tool.name: tool for tool in listed.tools}
-    assert len(by_name) == 7
+    assert len(by_name) == 8
     assert set(by_name) == {
         "elecciones29n_get_status",
         "elecciones29n_search_scopes",
         "elecciones29n_get_scope_results",
         "elecciones29n_get_winners_map",
+        "elecciones29n_get_party_breakdown",
         "elecciones29n_list_parties",
         "elecciones29n_get_polling_stations",
         "elecciones29n_get_tally_sheet",
@@ -1102,3 +1104,92 @@ def test_party_delta_sort_needs_the_full_detail():
     assert "children_detail='full'" in str(info.value)
     with pytest.raises(ValueError):
         GetScopeResultsInput(scope_id=SPAIN, children_detail="full")
+
+
+# ---------------------------------------------------------------------------
+# Congreso home payload (getHome/2): España and every province in one request
+# ---------------------------------------------------------------------------
+
+HOME_CONGRESO = f"{SCOPE_DATA}/getHome/2"
+DAY_SPAIN = f"{SCOPE_DATA}/getScopeData/{SPAIN}/1/2/0/0"
+
+
+def _home_parties():
+    return catalog_payload({**EXTRA_CONGRESO_PARTIES, "24": ("PSIB-PSOE", "1")})
+
+
+def test_spain_full_province_children_come_from_the_home_payload(api):
+    api.phase = 2
+    api.overrides[HOME_CONGRESO] = read_fixture("home_congreso_count")
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+        scope_id=SPAIN, children_level=30, children_detail="full", data_source="pro")))
+    # One request: the home payload also carries the constitution and the turnout updates.
+    assert api.scope_calls() == [HOME_CONGRESO]
+    assert result.turnout.latest_published is not None and result.constitution is not None
+    assert result.count.started is True and result.count.parties[0].code == "7"
+    assert result.children_detail == "full" and [c.name for c in result.children] == [
+        "ILLES BALEARS", "A CORUÑA", "MADRID"
+    ]
+    madrid = result.children[2]
+    assert (madrid.parties[0].code, madrid.parties[0].seats, madrid.parties[0].previous_votes_pct) == ("7", 16, 40.54)
+    assert madrid.last_seat is not None
+    assert result.source.api_endpoints == [f"{tools.BASE_URL}{HOME_CONGRESO}"]
+
+
+def test_spain_summary_children_keep_the_winners_map(api):
+    # The home payload carries no website winner marker nor tie counters: the summary stays on the map.
+    api.phase = 2
+    run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN, children_level=30)))
+    assert api.scope_calls() == [WINNERS_SPAIN_30, DAY_SPAIN]
+
+
+def test_home_payload_failure_falls_back_to_the_winners_map(api):
+    api.phase = 2
+    api.failures[HOME_CONGRESO] = html_error(503)
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(
+        scope_id=SPAIN, children_level=30, children_detail="full")))
+    assert api.scope_calls() == [HOME_CONGRESO, WINNERS_SPAIN_30, DAY_SPAIN]
+    assert result.children_detail == "summary" and "503" in result.children_warning
+
+
+def test_party_breakdown_reads_every_province_from_one_request(api):
+    api.phase = 2
+    api.overrides[HOME_CONGRESO] = read_fixture("home_congreso_count")
+    api.overrides[PARTIES_PATH] = _home_parties()
+    result = run(tools.elecciones29n_get_party_breakdown(GetPartyBreakdownInput(party="PSOE", data_source="pro")))
+    assert api.scope_calls() == [HOME_CONGRESO]
+    assert result.party.acronym == "PSOE" and "24" in result.party.codes
+    spain = result.national.result
+    assert (spain.code, spain.votes, spain.votes_pct, spain.seats, spain.rank) == ("1", 4709389, 29.57, 118, 2)
+    assert (spain.previous_votes_pct, spain.delta_votes_pct) == (31.68, -2.11)
+    assert result.national.census_counted_pct == 56.4
+    rows = {t.name: t.result for t in result.territories}
+    # Each province reports the brand of the group that runs there.
+    assert (rows["ILLES BALEARS"].code, rows["ILLES BALEARS"].seats, rows["ILLES BALEARS"].delta_seats) == ("24", 2, -1)
+    assert rows["A CORUÑA"].code == "54" and rows["MADRID"].code == "1"
+    assert (result.total, result.count_started, result.count_published) == (3, True, True)
+    assert "census_counted_pct" in result.next_step
+
+
+def test_party_breakdown_sorts_provinces(api):
+    api.phase = 2
+    api.overrides[HOME_CONGRESO] = read_fixture("home_congreso_count")
+    api.overrides[PARTIES_PATH] = _home_parties()
+    result = run(tools.elecciones29n_get_party_breakdown(
+        GetPartyBreakdownInput(party="PSOE", data_source="pro", sort_by="votes_pct")))
+    assert [t.name for t in result.territories] == ["A CORUÑA", "ILLES BALEARS", "MADRID"]
+    assert (result.sort_by, result.order) == ("votes_pct", "desc")
+
+
+def test_party_breakdown_before_the_count_reads_no_results(api):
+    result = run(tools.elecciones29n_get_party_breakdown(GetPartyBreakdownInput(party="PSOE")))
+    assert api.scope_calls() == []
+    assert result.count_started is False and result.territories == [] and result.national is None
+    assert "not started" in result.next_step
+
+
+def test_party_breakdown_is_congreso_only(api):
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_party_breakdown(GetPartyBreakdownInput(party="PP", chamber="senado")))
+    assert "children_party" in str(info.value)
+    assert api.scope_calls() == []

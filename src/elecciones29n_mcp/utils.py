@@ -34,6 +34,7 @@ from .models import (
     PartyFocus,
     PartyInfo,
     PartyResult,
+    PartyTerritory,
     PollingStation,
     PreviousCallCandidacy,
     PreviousCallCandidate,
@@ -1289,7 +1290,7 @@ def build_winners(
 # Ordering of children and winners
 # ---------------------------------------------------------------------------
 
-_Row = TypeVar("_Row", ChildSummary, WinnerEntry)
+_Row = TypeVar("_Row", ChildSummary, WinnerEntry, PartyTerritory)
 
 
 def _last_seat_short(entry: Any) -> Optional[int]:
@@ -1374,6 +1375,45 @@ def sort_children(children: Sequence[ChildSummary], sort_by: str, order: Optiona
 def sort_winners(entries: Sequence[WinnerEntry], sort_by: str, order: Optional[str] = None) -> list[WinnerEntry]:
     """Winners map entries ordered by one of WINNER_SORT_VALUES (see '_sort_rows')."""
     return _sort_rows(entries, sort_by, order, WINNER_SORT_VALUES)
+
+
+BREAKDOWN_SORT_VALUES: dict[str, Callable[[PartyTerritory], Any]] = {
+    "name": lambda t: normalize_text(t.name),
+    "votes_pct": lambda t: t.result.votes_pct if t.result is not None else None,
+    "seats": lambda t: t.result.seats if t.result is not None else None,
+    "delta_votes_pct": lambda t: t.result.delta_votes_pct if t.result is not None else None,
+    "census_counted_pct": lambda t: t.census_counted_pct,
+}
+
+
+def sort_breakdown(rows: Sequence[PartyTerritory], sort_by: str, order: Optional[str] = None) -> list[PartyTerritory]:
+    """Party breakdown territories ordered by one of BREAKDOWN_SORT_VALUES (see '_sort_rows')."""
+    return _sort_rows(rows, sort_by, order, BREAKDOWN_SORT_VALUES)
+
+
+# ---------------------------------------------------------------------------
+# Party breakdown (home payload)
+# ---------------------------------------------------------------------------
+
+
+def build_party_territory(
+    item: dict, source: str, parties: PartyCatalog, elec: int, index: NomenclatorIndex, codes: Collection[str]
+) -> PartyTerritory:
+    """One candidacy group in a territory of the home payload (the España scope object or a province).
+
+    Home entries carry every candidacy with its 2023 pair, so the result has the 2023 share
+    and the changes as published.
+    """
+    escrutinio = item.get("escrutinio") if isinstance(item.get("escrutinio"), dict) else {}
+    census_pct, _, started = _count_progress(escrutinio, source)
+    rows = _ranked_rows(escrutinio.get("partidos"), source)
+    return PartyTerritory(
+        **_child_identity(item, index),
+        count_started=started,
+        census_counted_pct=census_pct,
+        seats_at_stake=_num(escrutinio.get("cargos"), source),
+        result=_party_result(rows, codes, source, parties, elec, started, with_previous=True),
+    )
 
 
 def tally_winners(entries: Iterable[WinnerEntry]) -> list[WinnerTally]:
