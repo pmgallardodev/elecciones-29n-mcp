@@ -405,8 +405,8 @@ def handle_api_error(e: Exception) -> str:
     if isinstance(e, UnexpectedContentError):
         return (
             f"Error: the results website answered with content that is not JSON ({e.content_type or 'unknown'}), "
-            "usually an HTML error page for data that is not published yet. Check the phase with "
-            "'elecciones29n_get_status' and try again later."
+            "such as an HTML error, maintenance or firewall challenge page. It does not prove the data is "
+            "unpublished: check the phase with 'elecciones29n_get_status' and try again later."
         )
 
     if isinstance(e, json.JSONDecodeError):

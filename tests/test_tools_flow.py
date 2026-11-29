@@ -408,6 +408,7 @@ def test_count_without_day_snapshot_still_returns_the_count(api):
     assert result.turnout is None
     assert result.constitution.polling_stations_open == 61033  # the Congreso night copy is populated
     assert "turnout" in result.next_step and "later" in result.next_step
+    assert "Error 503" in result.next_step  # the failure class is stated, not hidden
 
 
 def test_auto_data_source_follows_a_definitive_config(api):
@@ -491,11 +492,14 @@ def test_polling_stations_of_a_polling_place(api):
     assert (first.code, first.label, first.scrutinized, first.scope_id) == (
         "2807903650A", "03-650-A", True, "00000000000000000000aa01")
     assert result.polling_stations[2].scrutinized is None
+    assert result.scrutiny_unknown_count == 1
     assert result.tally_sheets_available is False
     assert "not published" in result.next_step
     definitive = run(tools.elecciones29n_get_polling_stations(
         GetPollingStationsInput(scope_id=CASA_DEL_RELOJ, data_source="def")))
-    assert definitive.scrutinized_count == 0
+    # The known-counted number comes with the unknown ones, so 0 is not read as an exact total.
+    assert (definitive.scrutinized_count, definitive.scrutiny_unknown_count) == (0, 1)
+    assert "unknown" in definitive.next_step
 
 
 def test_polling_stations_require_a_polling_place(api):
@@ -743,3 +747,95 @@ def test_winners_map_night_probe_failure_in_phase_1_is_not_an_error(api, monkeyp
     api.failures[WINNERS_SPAIN_30] = html_error(404)
     result = run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
     assert result.count_started is False and result.territories == []
+
+
+# ---------------------------------------------------------------------------
+# Unexpected payloads and unvalidated endpoints
+# ---------------------------------------------------------------------------
+
+
+def html_200():
+    return tools.UnexpectedContentError(200, "text/html", "https://example.org/x")
+
+
+def test_winners_map_with_an_invalid_payload_is_an_error_not_an_empty_map(api):
+    api.phase = 2
+    api.overrides[WINNERS_SPAIN_30] = {"error": "Internal error"}
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_winners_map(GetWinnersMapInput(scope_id=SPAIN, level=30)))
+    assert "unexpected" in str(info.value)
+
+
+def test_scope_children_with_an_invalid_payload_is_an_error(api):
+    api.phase = 2
+    payload = read_fixture("scope_night_top_ganadores_map30")
+    del payload["mapa"]
+    api.overrides[WINNERS_SPAIN_30] = payload
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN, children_level=30)))
+    assert "unexpected" in str(info.value)
+
+
+def test_html_200_is_not_reported_as_not_published(api):
+    api.failures[LOCAL_MESAS] = html_200()
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert "not published yet" not in str(info.value) and "web page" in str(info.value)
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.failures[IMAGE_PATH] = html_200()
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert "not published yet" not in str(info.value) and "web page" in str(info.value)
+
+
+def test_polling_stations_accept_a_root_list(api):
+    api.overrides[LOCAL_MESAS] = read_fixture("synthetic_local_mesas")["mapa"]
+    result = run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert result.total == 3 and result.scrutinized_count == 1
+
+
+def test_polling_stations_with_an_unexpected_shape_are_not_reported_as_unpublished(api):
+    api.overrides[LOCAL_MESAS] = {"message": "Internal error"}
+    with pytest.raises(ToolError) as info:
+        run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert "unexpected" in str(info.value) and "not published yet" not in str(info.value)
+
+
+def test_unknown_tally_availability_is_not_false(api):
+    api.config_changes["scrutinyRecordsAvailable"] = None
+    api.overrides[LOCAL_MESAS] = read_fixture("synthetic_local_mesas")
+    stations = run(tools.elecciones29n_get_polling_stations(GetPollingStationsInput(scope_id=CASA_DEL_RELOJ)))
+    assert stations.tally_sheets_available is None
+    assert "does not say" in stations.next_step
+    api.overrides[IMAGE_PATH] = _tally_payload()
+    result = run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert IMAGE_PATH in api.calls
+    assert result.structured_content["size_bytes"] == len(_pdf_bytes())
+
+
+@pytest.mark.parametrize(
+    "content, mime_type",
+    [
+        (b"\xff\xd8\xff\xe0" + b"0" * 32, "image/jpeg"),
+        (b"\x89PNG\r\n\x1a\n" + b"0" * 32, "image/png"),
+        (b"II*\x00" + b"0" * 32, "image/tiff"),
+        (b"MM\x00*" + b"0" * 32, "image/tiff"),
+    ],
+)
+def test_tally_sheet_images_are_served_with_their_mime_type(api, content, mime_type):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    api.overrides[IMAGE_PATH] = _tally_payload(encodingBinary=base64.b64encode(content).decode())
+    result = run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert result.structured_content["mime_type"] == mime_type
+    links = [block for block in result.content if block.type == "resource_link"]
+    assert links[0].mime_type == mime_type
+
+
+def test_tally_sheet_tolerates_url_safe_and_unpadded_base64(api):
+    api.config_changes["scrutinyRecordsAvailable"] = True
+    pdf = _pdf_bytes() + b"\xfb\xff"  # bytes that encode to '-' / '_' in the URL-safe alphabet
+    encoded = base64.urlsafe_b64encode(pdf).decode().rstrip("=")
+    api.overrides[IMAGE_PATH] = _tally_payload(encodingBinary=encoded)
+    result = run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
+    assert result.structured_content["size_bytes"] == len(pdf)
+    assert result.structured_content["mime_type"] == "application/pdf"

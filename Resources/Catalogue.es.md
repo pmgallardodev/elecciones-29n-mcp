@@ -182,7 +182,7 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{nivel}` | Mapa de ganadores, y resultados con resúmenes de los hijos durante el escrutinio (la ruta que usa la web). |
 | `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Mapa de ganadores de las circunscripciones del Senado (solo España). |
 | `/backend-difu/scope/data/getScopesLocalMesa/{scope_id}/{elec}` | Mesas de un local electoral. *Deducido del código de la web, aún no validado en vivo* (HTTP 404 hasta que se publica). |
-| `/backend-difu/scope/data/getImagen/{mesa_code}/{elec}` | Acta de una mesa (PDF en base64). Recibe el **código** de la mesa, no un `scope_id`. *Deducido del código de la web, aún no validado en vivo.* |
+| `/backend-difu/scope/data/getImagen/{mesa_code}/{elec}` | Acta de una mesa (documento en base64; se espera un PDF y también se aceptan JPEG/PNG/TIFF por su firma). Recibe el **código** de la mesa, no un `scope_id`. *Deducido del código de la web, aún no validado en vivo.* |
 
 ## Glosario
 
@@ -197,7 +197,7 @@ El servidor lee estos endpoints públicos de la web (todos `GET`, mismo origen).
 | **Constitución de mesas** (*constitution*) | La apertura de las mesas por la mañana (fase 0). |
 | **Avance de participación** (*turnout update*) | La participación publicada durante la jornada, a las 14:00 y a las 18:00 (fase 1). |
 | **Escrutinio** (*count*) | El recuento de votos tras el cierre de las urnas (fase 2; los primeros resultados suelen llegar desde las 21:00 hora peninsular). En `count`, `counted_pct` es el porcentaje de mesas escrutadas y `census_counted_pct` el del censo escrutado; las entradas de hijos y del mapa de ganadores indican `census_counted_pct` (y `polling_stations_counted_pct` cuando el mapa lo incluye). |
-| **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso PDF. |
+| **Acta de escrutinio** (*tally sheet*) | El documento escaneado que firma cada mesa tras el recuento; se sirve como recurso (PDF, o el tipo de imagen que indica `mime_type`). |
 | **Base del ganador** (`winner_basis`) | `official` (marcado por la web), `inferred_leader` (más escaños y después más votos), `tie` (empate entre las dos primeras filas en escaños y votos), `no_party_data` (escrutinio iniciado sin filas de candidaturas) o `not_started` (sin escrutar). Los resúmenes de hijos indican la misma decisión en `leader_basis`. |
 | **Candidatura retirada** (`withdrawn_previous`) | Una candidatura de 2023 sin equivalente en el 29N (la API la marca con el código `00`). |
 | **Cargos** (*seats at stake*) | Escaños que se eligen en una circunscripción (`seats_at_stake`). |

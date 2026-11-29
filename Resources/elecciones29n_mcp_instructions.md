@@ -46,8 +46,9 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
    (level 110): their `code`, short `label` and whether each one has been counted.
 7. **`elecciones29n_get_tally_sheet`** — the tally sheet (acta) of one polling station, by its
    `code`. It returns metadata and a `resource_uri`; read that resource
-   (`elecciones29n://tally-sheet/{chamber}/{mesa_code}`) to get the PDF. Only available when
-   `scrutiny_records_available` is true. Do not transcribe figures from the PDF as results.
+   (`elecciones29n://tally-sheet/{chamber}/{mesa_code}`) to get the document (a PDF, or the
+   image type given in `mime_type`). Not available while `scrutiny_records_available` is false
+   (`null` means the website does not say). Do not transcribe figures from it as results.
 
 ---
 

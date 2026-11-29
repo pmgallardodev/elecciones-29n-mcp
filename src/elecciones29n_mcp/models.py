@@ -627,7 +627,8 @@ class ScopeResultsOutput(BaseModel):
         ),
     )
     phase_note: Optional[str] = Field(
-        default=None, description="Set when the count is published although the configuration announces an earlier phase."
+        default=None,
+        description="Set when the count is published although the configuration announces an earlier phase.",
     )
     next_step: str
     source: SourceAttribution
@@ -718,7 +719,8 @@ class WinnersMapOutput(BaseModel):
         ),
     )
     phase_note: Optional[str] = Field(
-        default=None, description="Set when the count is published although the configuration announces an earlier phase."
+        default=None,
+        description="Set when the count is published although the configuration announces an earlier phase.",
     )
     next_step: str
     source: SourceAttribution
@@ -755,10 +757,16 @@ class PollingStationsOutput(BaseModel):
     local: ScopeRef
     parents: list[ScopeRef] = Field(default_factory=list)
     total: int
-    scrutinized_count: int = Field(description="Polling stations already counted by the selected source.")
+    scrutinized_count: int = Field(
+        description="Polling stations known to be counted by the selected source (unknown ones are excluded)."
+    )
+    scrutiny_unknown_count: int = Field(
+        default=0, description="Polling stations whose scrutiny state is not reported (scrutinized=null)."
+    )
     polling_stations: list[PollingStation] = Field(default_factory=list)
     tally_sheets_available: Optional[bool] = Field(
-        default=None, description="Whether the website publishes tally sheets (scrutinyRecordsAvailable)."
+        default=None,
+        description="Whether the website publishes tally sheets (scrutinyRecordsAvailable); null when not reported.",
     )
     next_step: str
     source: SourceAttribution
@@ -781,9 +789,12 @@ class TallySheetOutput(BaseModel):
     processing_state: Optional[str] = Field(default=None, description="Processing state reported by the API.")
     processing_date: Optional[str] = None
     document_type: Optional[int] = Field(default=None, description="Document type (1 = scrutiny tally sheet).")
-    mime_type: str = Field(default="application/pdf")
-    size_bytes: int = Field(description="Size of the decoded PDF in bytes.")
-    sha256: str = Field(description="SHA-256 checksum (hex) of the decoded PDF.")
+    mime_type: str = Field(
+        default="application/pdf",
+        description="Detected from the file signature: application/pdf, image/jpeg, image/png or image/tiff.",
+    )
+    size_bytes: int = Field(description="Size of the decoded document in bytes.")
+    sha256: str = Field(description="SHA-256 checksum (hex) of the decoded document.")
     resource_uri: str = Field(description="MCP resource that serves the PDF (read it with resources/read).")
     next_step: str
     source: SourceAttribution

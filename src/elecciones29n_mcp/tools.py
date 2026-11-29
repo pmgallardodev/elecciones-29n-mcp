@@ -353,10 +353,32 @@ def _official_url(phase: int, chamber: str, scope_id: Optional[str], indexes: di
 
 
 def _is_not_published(error: Optional[BaseException]) -> bool:
-    """True for the answers the website gives to data it has not published yet (404 / HTML page)."""
-    if isinstance(error, UnexpectedContentError):
-        return True
+    """True for the answer the website gives to data it has not published yet (404).
+
+    A successful answer that is not JSON (an HTML page) is not treated as "not published":
+    it can be a firewall challenge or a maintenance page, see '_web_page_error'.
+    """
     return isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404
+
+
+def _web_page_error(error: Optional[BaseException], what: str) -> Optional[ToolError]:
+    """Distinct error for a successful answer with a web page instead of data, else None."""
+    if not isinstance(error, UnexpectedContentError):
+        return None
+    return ToolError(
+        f"The results website answered the request for {what} with a web page "
+        f"({error.content_type or 'unknown content type'}) instead of data. It may be a firewall "
+        "challenge, a maintenance page or a route that is not served yet: this does not prove the data "
+        "is unpublished. Try again in a few minutes and do not report the data as missing."
+    )
+
+
+def _unexpected_shape(what: str) -> ToolError:
+    return ToolError(
+        f"The results website returned {what} with an unexpected structure (no list of territories). "
+        "This is not an empty result: try again in a moment, and check the phase with "
+        "'elecciones29n_get_status'."
+    )
 
 
 def _scope_node(index: NomenclatorIndex, scope_id: str, chamber: str) -> dict:
@@ -702,13 +724,13 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         # Night payloads carry no turnout ('avances' is null) and the Senado ones only
         # placeholder zeros for the constitution: read both from the Congreso day snapshot.
         day_path = scope_data_path(params.scope_id, CHAMBERS["congreso"], 0)
-        day_scope = await _day_snapshot(day_path, ttl)
+        day_scope, day_error = await _day_snapshot(day_path, ttl)
         if day_scope is not None:
             paths.append(day_path)
             constitution = build_constitution(day_scope.get("apertura"), source)
             turnout = build_turnout(day_scope.get("avances"), source)
         else:
-            day_unavailable = True
+            day_unavailable = day_error or "no data"
             apertura = scope.get("apertura")
             constitution = build_constitution(apertura, source) if is_populated_apertura(apertura) else None
             turnout = build_turnout(scope.get("avances"), source)
@@ -719,6 +741,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     children_level: Optional[LevelInfo] = None
     if params.children_level is not None:
         children_level = index.level_info(params.children_level)
+        if not isinstance(payload.get("mapa"), list):
+            raise _unexpected_shape("the child territories of this scope")
         all_children = build_children(payload.get("mapa"), source, parties, chamber.elec, index)
         children_total = len(all_children)
         children = all_children[: params.children_limit]
@@ -769,8 +793,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         steps.append("Polling stations and turnout are common to both chambers and are published under the Congreso.")
     if day_unavailable:
         steps.append(
-            "The election-day turnout snapshot could not be read now: report no turnout updates and "
-            "call this tool again later for them."
+            f"The election-day turnout snapshot could not be read now ({day_unavailable}): report no "
+            "turnout updates and call this tool again later for them."
         )
 
     return ScopeResultsOutput(
@@ -799,14 +823,17 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
     )
 
 
-async def _day_snapshot(day_path: str, ttl: float) -> Optional[dict]:
-    """Scope of the Congreso day data (constitution and turnout), or None if it cannot be read."""
+async def _day_snapshot(day_path: str, ttl: float) -> tuple[Optional[dict], Optional[str]]:
+    """(scope of the Congreso day data, None) or (None, short reason) if it cannot be read."""
     try:
         payload = await _fetch(day_path, ttl)
-    except ToolError:
-        return None
+    except ToolError as e:
+        # Keep the failure class (e.g. "Error 403", "Error 503", "Network error (ConnectError)").
+        return None, str(e).split(":", 1)[0].strip()[:80] or type(e).__name__
     scope = payload.get("scope") if isinstance(payload, dict) else None
-    return scope if isinstance(scope, dict) else None
+    if not isinstance(scope, dict):
+        return None, "no scope in the answer"
+    return scope, None
 
 
 # ---------------------------------------------------------------------------
@@ -896,9 +923,11 @@ async def elecciones29n_get_winners_map(params: GetWinnersMapInput) -> WinnersMa
         payload = await _probe(path, _scope_ttl(config))
     entries = []
     parties = None
-    if payload is not None:
+    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    if phase == 2 and not isinstance(mapa, list):
+        raise _unexpected_shape("the winners map")
+    if isinstance(mapa, list):
         parties = await _load_parties(config)
-        mapa = payload.get("mapa") if isinstance(payload, dict) else None
         entries = build_winners(mapa, source, parties, chamber.elec, index)
     started = any(e.count_started for e in entries)
     lagging = phase != 2 and started
@@ -1098,23 +1127,49 @@ async def elecciones29n_get_polling_stations(params: GetPollingStationsInput) ->
     except ToolError as e:
         if _is_not_published(e.__cause__):
             raise ToolError(not_published) from e.__cause__
+        page_error = _web_page_error(e.__cause__, "these polling stations")
+        if page_error is not None:
+            raise page_error from e.__cause__
         raise
-    mapa = payload.get("mapa") if isinstance(payload, dict) else None
+    if isinstance(payload, list):
+        # Accept a bare list of polling stations as well as the documented {'mapa': [...]}.
+        mapa = payload
+    elif isinstance(payload, dict) and ("mapa" in payload or not payload):
+        mapa = payload.get("mapa")
+    elif payload is None:
+        mapa = None
+    else:
+        raise ToolError(
+            f"The results website returned the polling stations of '{node.get('n')}' with an unexpected "
+            "structure (no 'mapa' list). This is not proof that they are unpublished: try again in a moment."
+        )
     stations = build_polling_stations(mapa, source)
     if not stations:
         raise ToolError(not_published)
 
     available = status["scrutiny_records_available"]
     scrutinized = sum(1 for station in stations if station.scrutinized)
-    if available:
+    unknown = sum(1 for station in stations if station.scrutinized is None)
+    if available is True:
         step = (
             "Call 'elecciones29n_get_tally_sheet' with the 'code' of a scrutinized polling station to get "
-            "its tally sheet (acta) as a PDF resource."
+            "its tally sheet (acta) as a resource."
         )
-    else:
+    elif available is False:
         step = (
             "Tally sheets (actas) are not published yet (the website reports scrutinyRecordsAvailable="
             "false): call 'elecciones29n_get_status' later."
+        )
+    else:
+        step = (
+            "The website configuration does not say whether tally sheets (actas) are published "
+            "(scrutinyRecordsAvailable is missing): 'elecciones29n_get_tally_sheet' can be tried for a "
+            "scrutinized polling station."
+        )
+    if unknown:
+        step += (
+            f" The scrutiny state of {unknown} of {len(stations)} polling stations is unknown: "
+            f"'scrutinized_count' ({scrutinized}) only counts the known ones."
         )
     return PollingStationsOutput(
         chamber=params.chamber,
@@ -1123,6 +1178,7 @@ async def elecciones29n_get_polling_stations(params: GetPollingStationsInput) ->
         parents=[index.to_ref(p) for p in index.parents(node)],
         total=len(stations),
         scrutinized_count=scrutinized,
+        scrutiny_unknown_count=unknown,
         polling_stations=stations,
         tally_sheets_available=available,
         next_step=step,
@@ -1156,7 +1212,8 @@ class TallySheet:
     mesa_code: str
     path: str
     fetched_at: float
-    pdf: bytes
+    content: bytes
+    mime_type: str
     record_id: Optional[str]
     scope_id: Optional[str]
     sent_at: Optional[str]
@@ -1176,8 +1233,26 @@ def _tally_sheet_uri(chamber: str, mesa_code: str) -> str:
     return TALLY_SHEET_URI.format(chamber=chamber, mesa_code=mesa_code)
 
 
-def _decode_pdf(encoded: Any, mesa_code: str) -> bytes:
-    """Decodes the base64 PDF of a tally sheet, enforcing the size cap and the PDF signature."""
+# File signatures of the formats accepted for a tally sheet, and their MIME types.
+TALLY_SHEET_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"%PDF-", "application/pdf"),
+    (b"\xff\xd8\xff", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png"),
+    (b"II*\x00", "image/tiff"),
+    (b"MM\x00*", "image/tiff"),
+)
+
+
+def _sniff_mime_type(content: bytes) -> Optional[str]:
+    return next((mime for magic, mime in TALLY_SHEET_SIGNATURES if content.startswith(magic)), None)
+
+
+def _decode_tally_sheet(encoded: Any, mesa_code: str) -> tuple[bytes, str]:
+    """Decodes the base64 tally sheet: (bytes, MIME type), enforcing the size cap and the file signature.
+
+    The endpoint is not validated live, so URL-safe and unpadded base64 are tolerated and PDF,
+    JPEG, PNG and TIFF documents are accepted (detected by their signature).
+    """
     text = "".join(str(encoded).split())
     if text.startswith("data:") and "," in text:
         text = text.split(",", 1)[1]
@@ -1186,29 +1261,34 @@ def _decode_pdf(encoded: Any, mesa_code: str) -> bytes:
             f"The tally sheet of polling station {mesa_code} is too large (over "
             f"{MAX_TALLY_SHEET_BYTES // (1024 * 1024)} MB) to be served by this server."
         )
+    text = text.replace("-", "+").replace("_", "/").rstrip("=")
+    text += "=" * (-len(text) % 4)
     try:
-        pdf = base64.b64decode(text, validate=True)
+        content = base64.b64decode(text, validate=True)
     except (binascii.Error, ValueError) as e:
         raise ToolError(
             f"The results website returned a tally sheet for polling station {mesa_code} that is not valid "
             "base64. Please try again later."
         ) from e
-    if len(pdf) > MAX_TALLY_SHEET_BYTES:
+    if len(content) > MAX_TALLY_SHEET_BYTES:
         raise ToolError(
-            f"The tally sheet of polling station {mesa_code} is too large ({len(pdf)} bytes) to be served "
+            f"The tally sheet of polling station {mesa_code} is too large ({len(content)} bytes) to be served "
             "by this server."
         )
-    if not pdf.startswith(b"%PDF-"):
+    mime_type = _sniff_mime_type(content)
+    if mime_type is None:
         raise ToolError(
-            f"The results website returned a tally sheet for polling station {mesa_code} that is not a PDF document."
+            f"The results website returned a tally sheet for polling station {mesa_code} that is not a PDF "
+            "or image (JPEG, PNG, TIFF) document."
         )
-    return pdf
+    return content, mime_type
 
 
 async def _load_tally_sheet(chamber_key: str, mesa_code: str) -> TallySheet:
     """Tally sheet of a polling station, from the short-lived cache or the results website."""
     config = await _load_config()
-    if build_status_fields(config)["scrutiny_records_available"] is not True:
+    # Only an explicit false stops the request: a missing flag is unknown, not false.
+    if build_status_fields(config)["scrutiny_records_available"] is False:
         raise ToolError(
             "Tally sheets (actas) are not published yet: the results website reports "
             "scrutinyRecordsAvailable=false. Call 'elecciones29n_get_status' later and retry when "
@@ -1231,10 +1311,13 @@ async def _load_tally_sheet(chamber_key: str, mesa_code: str) -> TallySheet:
     except ToolError as e:
         if _is_not_published(e.__cause__):
             raise ToolError(not_published) from e.__cause__
+        page_error = _web_page_error(e.__cause__, f"the tally sheet of polling station {mesa_code}")
+        if page_error is not None:
+            raise page_error from e.__cause__
         raise
     if not isinstance(payload, dict) or not payload.get("encodingBinary"):
         raise ToolError(not_published)
-    pdf = _decode_pdf(payload["encodingBinary"], mesa_code)
+    content, mime_type = _decode_tally_sheet(payload["encodingBinary"], mesa_code)
     identity = payload.get("scopeId") if isinstance(payload.get("scopeId"), dict) else {}
     processing = payload.get("procesamiento") if isinstance(payload.get("procesamiento"), dict) else {}
     sheet = TallySheet(
@@ -1242,7 +1325,8 @@ async def _load_tally_sheet(chamber_key: str, mesa_code: str) -> TallySheet:
         mesa_code=mesa_code,
         path=path,
         fetched_at=(_READS.get() or {}).get(path, datetime.now(timezone.utc).timestamp()),
-        pdf=pdf,
+        content=content,
+        mime_type=mime_type,
         record_id=str(payload["id"]) if payload.get("id") is not None else None,
         scope_id=str(identity["scopeId"]) if identity.get("scopeId") else None,
         sent_at=str(payload["sendDate"]) if payload.get("sendDate") else None,
@@ -1306,12 +1390,14 @@ async def elecciones29n_get_tally_sheet(
         processing_state=sheet.processing_state,
         processing_date=sheet.processing_date,
         document_type=sheet.document_type,
-        size_bytes=len(sheet.pdf),
-        sha256=hashlib.sha256(sheet.pdf).hexdigest(),
+        mime_type=sheet.mime_type,
+        size_bytes=len(sheet.content),
+        sha256=hashlib.sha256(sheet.content).hexdigest(),
         resource_uri=uri,
         next_step=(
-            f"Read the resource '{uri}' to get the PDF ({len(sheet.pdf)} bytes). Present it as the official "
-            "tally sheet of the polling station; do not transcribe figures from it as results."
+            f"Read the resource '{uri}' to get the document ({sheet.mime_type}, {len(sheet.content)} bytes). "
+            "Present it as the official tally sheet of the polling station; do not transcribe figures from "
+            "it as results."
         ),
         source=_source(
             official_scope_url(WEB_URL, phase, chamber.slug, None),
@@ -1324,8 +1410,8 @@ async def elecciones29n_get_tally_sheet(
         name=f"tally-sheet-{params.chamber}-{params.mesa_code}",
         title=f"Tally sheet of polling station {params.mesa_code} ({chamber.name})",
         uri=uri,
-        mime_type="application/pdf",
-        size=len(sheet.pdf),
+        mime_type=sheet.mime_type,
+        size=len(sheet.content),
     )
     return CallToolResult(
         content=[TextContent(type="text", text=output.model_dump_json(indent=2)), link],
@@ -1356,4 +1442,4 @@ async def read_tally_sheet(chamber: str, mesa_code: str) -> bytes:
         sheet = await _load_tally_sheet(chamber, mesa_code)
     except ToolError as e:
         raise ResourceError(str(e)) from e
-    return sheet.pdf
+    return sheet.content

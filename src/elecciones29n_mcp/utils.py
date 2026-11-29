@@ -444,6 +444,7 @@ def build_status_fields(config: dict) -> dict:
     if alert.get("isActive"):
         messages = alert.get("message") or {}
         alert_text = messages.get("es") or next((m for m in messages.values() if m), None)
+    records = config.get("scrutinyRecordsAvailable")
     return {
         "phase": phase,
         "phase_label": PHASE_LABELS[phase],
@@ -454,7 +455,8 @@ def build_status_fields(config: dict) -> dict:
         "polling_active": polling.get("isActive"),
         "polling_interval_seconds": interval_ms / 1000 if interval_ms is not None else None,
         "alert": alert_text,
-        "scrutiny_records_available": config.get("scrutinyRecordsAvailable"),
+        # Only a real boolean is trusted: anything else is unknown (None), never false.
+        "scrutiny_records_available": records if isinstance(records, bool) else None,
         "versions": DataVersions(
             config=to_int(config.get("version")),
             nomenclator=to_int(config.get("versionNomenclator")),
