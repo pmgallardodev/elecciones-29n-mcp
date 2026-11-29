@@ -823,6 +823,8 @@ def build_children(
             ChildSummary(
                 **_child_identity(item, index),
                 is_constituency=is_constituency_value(item.get("isCircuns")) if "isCircuns" in item else None,
+                census=to_int(item.get("censoINE")),
+                polling_stations=to_int(item.get("numMesas")),
                 polling_stations_open_pct=_pct(apertura.get("porcMesasAbiertas"), source),
                 latest_turnout_time=latest.time if latest else None,
                 latest_turnout_pct=latest.turnout_pct if latest else None,

@@ -32,7 +32,7 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
    vote totals, parties (votes, %, seats, change vs 2023) and, for the Senado, candidates.
    Use `children_level` (one of the scope's `child_levels`) to also get a compact summary of
    every child territory. During the count, constitution and turnout come from the election-day
-   snapshot.
+   snapshot. Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published.
 4. **`elecciones29n_get_winners_map`** — the winning party (and its seats) of every child
    territory of a scope: e.g. the winner in each province of Spain. For the Senado, pass
    `level="circunscripciones"` on España to get every Senate constituency. Read `winner_basis`:

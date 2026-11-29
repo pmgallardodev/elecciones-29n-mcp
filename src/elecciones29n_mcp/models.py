@@ -577,6 +577,12 @@ class ChildSummary(BaseModel):
     level: int
     level_label: str
     is_constituency: Optional[bool] = None
+    census: Optional[int] = Field(
+        default=None, description="Census of the child (censoINE), when the map supplies it (day maps only)."
+    )
+    polling_stations: Optional[int] = Field(
+        default=None, description="Polling stations of the child (numMesas), when the map supplies it (day maps only)."
+    )
     polling_stations_open_pct: Optional[float] = None
     latest_turnout_time: Optional[str] = None
     latest_turnout_pct: Optional[float] = None
@@ -622,8 +628,15 @@ class ScopeResultsOutput(BaseModel):
         default=False,
         description=(
             "True when the selected data source already publishes current count figures (votes or "
-            "counted share) for this territory. It can be true while 'phase' still announces an "
-            "earlier phase: the website configuration can lag behind the data."
+            "counted share) for this territory and the website shows them. It can be true while "
+            "'phase' still announces an earlier phase: the website configuration can lag behind the data."
+        ),
+    )
+    website_shows_count: Optional[bool] = Field(
+        default=None,
+        description=(
+            "The website flag 'showEscrutinio' of this territory. When false the official website does not "
+            "display its count: the figures are returned but must not be presented as published results."
         ),
     )
     phase_note: Optional[str] = Field(

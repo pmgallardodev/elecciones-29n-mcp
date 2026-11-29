@@ -839,3 +839,30 @@ def test_tally_sheet_tolerates_url_safe_and_unpadded_base64(api):
     result = run(tools.elecciones29n_get_tally_sheet(GetTallySheetInput(mesa_code=MESA)))
     assert result.structured_content["size_bytes"] == len(pdf)
     assert result.structured_content["mime_type"] == "application/pdf"
+
+
+def test_count_hidden_by_the_website_is_flagged_not_published(api):
+    api.phase = 2
+    payload = _started_night_scope()
+    payload["scope"]["showEscrutinio"] = False
+    api.overrides[NIGHT_SPAIN] = payload
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.website_shows_count is False
+    assert result.count.started is True and result.count_published is False
+    assert "showEscrutinio" in result.next_step
+
+
+def test_count_hidden_by_the_website_does_not_count_as_a_phase_lag(api, monkeypatch):
+    monkeypatch.setattr(tools, "_utcnow", lambda: EVENING)
+    payload = _started_night_scope()
+    payload["scope"]["showEscrutinio"] = False
+    api.overrides[NIGHT_SPAIN] = payload
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.count is None and result.count_published is False
+
+
+def test_shown_count_is_published(api):
+    api.phase = 2
+    api.overrides[NIGHT_SPAIN] = _started_night_scope()
+    result = run(tools.elecciones29n_get_scope_results(GetScopeResultsInput(scope_id=SPAIN)))
+    assert result.website_shows_count is True and result.count_published is True

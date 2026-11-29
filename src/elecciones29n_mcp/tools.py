@@ -637,7 +637,10 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
       was given: turnout, or count progress ('census_counted_pct' = share of the census counted,
       'polling_stations_counted_pct' = share of polling stations counted, when reported) and
       the leading party with 'leader_basis' (same decision as the winners map: official winner,
-      else the leader; none on a tie or without party rows).
+      else the leader; none on a tie or without party rows). Day maps add each child's 'census'
+      and 'polling_stations'; night children are percentage-only (never average them).
+    - website_shows_count: the website 'showEscrutinio' flag; when false the count is returned
+      but 'count_published' stays false: do not present it as published.
     - next_step and source (cite it, including data_source and fetched_at = retrieval time).
 
     OPERATING NOTES:
@@ -683,7 +686,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
             probed_count = build_count(
                 probed_scope.get("escrutinio"), probed_scope.get("escrutinioAnt"), source, parties, chamber.elec
             )
-            if probed_count is not None and probed_count.started:
+            shown = probed_scope.get("showEscrutinio") is not False
+            if probed_count is not None and probed_count.started and shown:
                 lagging = True
                 payload = probed
     counting = phase == 2 or lagging
@@ -747,7 +751,8 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_total = len(all_children)
         children = all_children[: params.children_limit]
 
-    count_published = bool(counting and count is not None and count.started)
+    shows_count = scope.get("showEscrutinio") if isinstance(scope.get("showEscrutinio"), bool) else None
+    count_published = bool(counting and count is not None and count.started and shows_count is not False)
     steps = []
     if lagging:
         steps.append(_phase_lag_note(status))
@@ -768,6 +773,11 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         else:
             steps.append("No turnout update has been published yet for this territory.")
         steps.append(f"{COUNT_TIMING} The count is not published yet: do not report party results yet.")
+    elif count is not None and count.started and shows_count is False:
+        steps.append(
+            "The official website does not display the count of this territory (showEscrutinio=false): "
+            "do not present these figures as published results. Call this tool again later."
+        )
     elif count is None or not count.started:
         steps.append(
             "The vote count has not started yet for this territory: do not report party results. "
@@ -811,6 +821,7 @@ async def elecciones29n_get_scope_results(params: GetScopeResultsInput) -> Scope
         children_truncated=bool(children_total and children_total > len(children)),
         children=children,
         count_published=count_published,
+        website_shows_count=shows_count,
         phase_note=_phase_lag_note(status) if lagging else None,
         next_step=" ".join(steps),
         source=_source(

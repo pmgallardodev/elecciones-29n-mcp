@@ -535,3 +535,11 @@ def test_polling_station_codes_are_parsed_like_the_website():
     }
     for invalid in ("28079036501", "2807903650a", "", None, "2807903650AB"):
         assert parse_polling_station_code(invalid) is None
+
+
+def test_children_expose_census_and_polling_stations_when_the_map_supplies_them(load_fixture, congreso, parties):
+    day = build_children(load_fixture("scope_day_provincia_map90")["mapa"], "pro", parties, 2, congreso)
+    assert (day[0].name, day[0].census, day[0].polling_stations) == ("ACEBEDA (LA)", 54, 1)
+    # The night winners map is percentage-only: no denominators are invented.
+    night = build_children(load_fixture("scope_night_top_ganadores_map30")["mapa"], "pro", parties, 2, congreso)
+    assert (night[0].census, night[0].polling_stations) == (None, None)
