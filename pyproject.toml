@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "elecciones29n-mcp"
 version = "0.1.0"
 description = "MCP server for the official results of Spain's general election of 29 November 2026 (Congreso and Senado)"
+readme = "README.md"
 requires-python = ">=3.11"
 license = "EUPL-1.2"
 license-files = ["LICENSE.md"]
@@ -57,7 +58,7 @@ packages = ["src/elecciones29n_mcp"]
 "Resources/elecciones29n_mcp_instructions.md" = "elecciones29n_mcp/Resources/elecciones29n_mcp_instructions.md"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "Resources", "README.md", "LICENSE.md", "pyproject.toml"]
+include = ["src", "Resources", "README.md", "README.es.md", "LICENSE.md", "pyproject.toml"]
 
 [dependency-groups]
 dev = [
