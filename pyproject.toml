@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "EUPL-1.2"
 license-files = ["LICENSE.md"]
-authors = [{ name = "elecciones29n-mcp contributors" }]
+authors = [{ name = "pablitopool" }]
 keywords = [
     "mcp",
     "model-context-protocol",

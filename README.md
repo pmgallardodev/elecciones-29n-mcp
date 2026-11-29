@@ -16,7 +16,7 @@ A [Model Context Protocol](https://modelcontextprotocol.io) server for the publi
 [Quick start](#quick-start) ·
 [Connect a client](#connect-a-client) ·
 [Available tools](#available-tools) ·
-[Catalogue](Resources/Catalogue.md)
+[Available data](#available-data)
 
 **English** · [Spanish](README.es.md)
 
@@ -32,6 +32,7 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 
 | | |
 | --- | --- |
+| **Hosted endpoint** | Available soon (meanwhile, [run it locally](#run-locally)) |
 | **Transport** | `stdio` (default) or Streamable HTTP |
 | **Protocol** | MCP revision `2026-07-28` (stateless); earlier revisions through the `initialize` handshake |
 | **Authentication** | None, the data is public |
@@ -51,12 +52,14 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 
 - [Quick start](#quick-start)
 - [Installation](#installation)
+  - [Hosted server](#hosted-server)
   - [Run locally](#run-locally)
   - [Connect a client](#connect-a-client)
+  - [Configuration](#configuration)
 - [Example questions](#example-questions)
 - [Available tools](#available-tools)
-  - [Typical flow](#typical-flow)
-- [Configuration](#configuration)
+  - [Recommended order](#recommended-order)
+- [Available data](#available-data)
 - [MCP protocol compliance](#mcp-protocol-compliance)
 - [Development](#development)
 - [Troubleshooting](#troubleshooting)
@@ -64,7 +67,10 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 - [Privacy](#privacy)
 - [Data source and attribution](#data-source-and-attribution)
 - [Links](#links)
-- [Disclaimer](#disclaimer)
+- [WIP and disclaimer](#wip-and-disclaimer)
+  - [Work in progress](#work-in-progress)
+  - [Disclaimer](#disclaimer)
+- [Package maintenance and contributing](#package-maintenance-and-contributing)
 - [Licensing](#licensing)
 
 ## Quick start
@@ -79,6 +85,20 @@ This server lets any MCP client (Claude, Codex, Cursor, VS Code, Windsurf, Gemin
 3. Ask a question: *"What is the latest turnout in Spain for the 29N election?"*
 
 ## Installation
+
+Two ways to use the server: the hosted endpoint (**available soon**) or a local
+copy running on your machine. The local setup is available today.
+
+### Hosted server
+
+> **Available soon.** A public endpoint has not been published yet. Once it is,
+> this section will list the URL and the configuration snippets for each client.
+
+| | |
+| --- | --- |
+| **Endpoint** | *Available soon* |
+| **Transport** | Streamable HTTP |
+| **Authentication** | None |
 
 ### Run locally
 
@@ -177,6 +197,24 @@ args = ["run", "--directory", "/path/to/elecciones29n-mcp", "elecciones29n-mcp"]
 
 </details>
 
+### Configuration
+
+The server is configured with environment variables. All of them are optional.
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `MCP_TRANSPORT` | `stdio` | `stdio`, or `http` (also `streamable-http`) for Streamable HTTP. |
+| `MCP_HOST` | `127.0.0.1` | Bind address in HTTP mode. Set `0.0.0.0` only to expose the server on purpose (for example, inside a container behind a reverse proxy): it has no authentication. |
+| `MCP_PORT` | `8000` | Port in HTTP mode. The endpoint path is `/mcp`. |
+| `ELECCIONES29N_BASE_URL` | `https://resultados.29neleccionesgenerales.com` | Origin of the results website and its API. Also used to build the official page links. |
+| `ELECCIONES29N_USER_AGENT` | A current desktop Chrome User-Agent | User-Agent sent to the website. The website firewall rejects non-browser agents (see [Troubleshooting](#troubleshooting)). |
+
+Built-in behaviour (not configurable):
+
+- **Caching.** Responses are cached in memory (at most 256 entries; expired entries are dropped first, then the least recently used): the website configuration for 10 seconds; territory results for the website polling interval (30 seconds today); the territory tree and the candidacies catalogue for 6 hours, or until the configuration announces a new version. If a refreshed catalogue still carries the old version (the website copy lags behind its configuration), it is kept for 60 seconds before checking again. Concurrent requests for the same data share one upstream request. Tally sheet PDFs are kept for 5 minutes (at most 4).
+- **Retrieval time.** `source.fetched_at` is the time the data was actually retrieved from the website, so a cached answer keeps its original time.
+- **Retries.** Up to 3 attempts on HTTP 429, 502, 503 and 504 and on transport errors (timeouts, refused, reset or truncated connections), with exponential backoff or the `Retry-After` delay of 429/503 answers (at most 10 seconds). At most 8 requests run at the same time.
+
 ## Example questions
 
 - "What was the turnout in Spain at 18:00, and how does it compare with 2023?"
@@ -222,9 +260,7 @@ The server also publishes two resources:
 | `elecciones29n://instructions` | The usage guide (the same text it sends as server instructions), Markdown. |
 | `elecciones29n://tally-sheet/{chamber}/{mesa_code}` | Resource template: the tally sheet PDF (`application/pdf`) of one polling station. Its URI is returned by `elecciones29n_get_tally_sheet`, which never puts the file itself in its result. |
 
-All seven tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
-
-### Typical flow
+How it uses the tools (simple case):
 
 ```mermaid
 sequenceDiagram
@@ -265,23 +301,33 @@ sequenceDiagram
 
 Every result includes `next_step`, a short instruction that tells the assistant what to report and what to call next (for example, not to report party results while the count has not started).
 
-## Configuration
+All seven tools are annotated `readOnlyHint`, `idempotentHint` and `openWorldHint`, and not `destructiveHint`.
 
-The server is configured with environment variables. All of them are optional.
+### Recommended order
 
-| Variable | Default | Description |
+The server is stateless, so this order is recommended, not enforced: each tool validates its own
+inputs and, when one is missing or wrong, answers with an error that says which tool to call first.
+
+| Step | Tool | Input it expects |
 | --- | --- | --- |
-| `MCP_TRANSPORT` | `stdio` | `stdio`, or `http` (also `streamable-http`) for Streamable HTTP. |
-| `MCP_HOST` | `127.0.0.1` | Bind address in HTTP mode. Set `0.0.0.0` only to expose the server on purpose (for example, inside a container behind a reverse proxy): it has no authentication. |
-| `MCP_PORT` | `8000` | Port in HTTP mode. The endpoint path is `/mcp`. |
-| `ELECCIONES29N_BASE_URL` | `https://resultados.29neleccionesgenerales.com` | Origin of the results website and its API. Also used to build the official page links. |
-| `ELECCIONES29N_USER_AGENT` | A current desktop Chrome User-Agent | User-Agent sent to the website. The website firewall rejects non-browser agents (see [Troubleshooting](#troubleshooting)). |
+| 1 | `elecciones29n_get_status` | Nothing. Call it at the start and again to learn about new data. |
+| 2 | `elecciones29n_search_scopes` | Names or official territory codes of the places the user mentions. |
+| 3 | `elecciones29n_get_scope_results` | A `scope_id` from step 2 and, optionally, a `children_level` from its `child_levels`. |
+| 4 | `elecciones29n_get_winners_map` | A `scope_id` from step 2 and a `level` from its `child_levels`. Phase 2 only. |
+| 5 | `elecciones29n_list_parties` | Nothing, or a word of a party name or acronym. Any time. |
+| 6 | `elecciones29n_get_polling_stations` | The `scope_id` of a polling place (level 110) from step 2. |
+| 7 | `elecciones29n_get_tally_sheet` | A polling station `code` from step 6, once `scrutiny_records_available` is `true`. |
 
-Built-in behaviour (not configurable):
+## Available data
 
-- **Caching.** Responses are cached in memory (at most 256 entries; expired entries are dropped first, then the least recently used): the website configuration for 10 seconds; territory results for the website polling interval (30 seconds today); the territory tree and the candidacies catalogue for 6 hours, or until the configuration announces a new version. If a refreshed catalogue still carries the old version (the website copy lags behind its configuration), it is kept for 60 seconds before checking again. Concurrent requests for the same data share one upstream request. Tally sheet PDFs are kept for 5 minutes (at most 4).
-- **Retrieval time.** `source.fetched_at` is the time the data was actually retrieved from the website, so a cached answer keeps its original time.
-- **Retries.** Up to 3 attempts on HTTP 429, 502, 503 and 504 and on transport errors (timeouts, refused, reset or truncated connections), with exponential backoff or the `Retry-After` delay of 429/503 answers (at most 10 seconds). At most 8 requests run at the same time.
+The server covers the **2** chambers of the 29N general election (Congreso, 350 deputies; Senado,
+208 senators), **3** publication phases and **8** territory levels, from Spain down to polling
+stations, with every figure in its provisional and definitive versions and the 2023 election as
+the comparison baseline.
+
+See [`Resources/Catalogue.md`](Resources/Catalogue.md) for the chambers, election calls, phases, data
+sources, levels, example identifiers, polling station codes, official website routes and API
+endpoints, plus a glossary.
 
 ## MCP protocol compliance
 
@@ -321,8 +367,6 @@ uv run pytest
 
 The tests use trimmed copies of real responses in `tests/fixtures/`, synthetic payloads (`synthetic_*.json`, including a tiny PDF) for the endpoints not published yet, and a fake API, so they never call the website.
 
-Contributions are welcome through issues and pull requests. Please include tests and update the documentation when behaviour changes.
-
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -350,6 +394,7 @@ Contributions are welcome through issues and pull requests. Please include tests
 - **Official links.** `official_url` points to routes of the website's single-page app. The website answers those URLs with HTTP 404 and the app shell, which then renders the page in a browser; tools that only check the HTTP status may report them as broken.
 - **Unofficial client.** The API is the website's own backend. It is not documented as a public API and can change or block automated clients without notice.
 - **Comparisons.** Previous-election figures refer to the general election of 23 July 2023 (call `07-23`).
+- **Hosted endpoint.** It is not available yet; use the local setup.
 
 ## Privacy
 
@@ -368,7 +413,14 @@ The results are published by the **Ministerio del Interior (Gobierno de España)
 - [Catalogue of chambers, levels, phases and identifiers](Resources/Catalogue.md)
 - [Usage guide sent to the client](Resources/elecciones29n_mcp_instructions.md)
 
-## Disclaimer
+## WIP and disclaimer
+
+### Work in progress
+
+This project is currently under active development. The polling station and tally sheet tools rely on
+endpoints that the website had not published yet when they were written.
+
+### Disclaimer
 
 This repository and its contents are provided for informational and technical purposes only. Use of this code is at your own risk.
 
@@ -378,6 +430,12 @@ By using this repository, you acknowledge that:
 - You are responsible for reviewing and testing the code before using it in any production or critical environment.
 - You must check any figure that matters against the official website before relying on it.
 - The authors are **not liable** for any direct, indirect or consequential damages arising from the use of this software.
+
+## Package maintenance and contributing
+
+Any contribution is welcome and should be done through pull requests and/or issues. Pull requests
+should include updated tests and updated documentation. If functionality is changed, the tool
+docstrings (the descriptions that the assistant reads) should be added or updated.
 
 ## Licensing
 

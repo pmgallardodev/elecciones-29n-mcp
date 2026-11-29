@@ -16,7 +16,7 @@ Un servidor del [Model Context Protocol](https://modelcontextprotocol.io) para l
 [Inicio rápido](#inicio-rápido) ·
 [Conectar un cliente](#conectar-un-cliente) ·
 [Herramientas disponibles](#herramientas-disponibles) ·
-[Catálogo](Resources/Catalogue.es.md)
+[Datos disponibles](#datos-disponibles)
 
 [Inglés](README.md) · **Español**
 
@@ -32,6 +32,7 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 
 | | |
 | --- | --- |
+| **Endpoint alojado** | Disponible próximamente (mientras tanto, puede [ejecutarse en local](#ejecutar-en-local)) |
 | **Transporte** | `stdio` (por defecto) o Streamable HTTP |
 | **Protocolo** | Revisión MCP `2026-07-28` (sin estado); revisiones anteriores mediante el *handshake* `initialize` |
 | **Autenticación** | Ninguna, los datos son públicos |
@@ -51,12 +52,14 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 
 - [Inicio rápido](#inicio-rápido)
 - [Instalación](#instalación)
+  - [Servidor alojado](#servidor-alojado)
   - [Ejecutar en local](#ejecutar-en-local)
   - [Conectar un cliente](#conectar-un-cliente)
+  - [Configuración](#configuración)
 - [Preguntas de ejemplo](#preguntas-de-ejemplo)
 - [Herramientas disponibles](#herramientas-disponibles)
-  - [Flujo habitual](#flujo-habitual)
-- [Configuración](#configuración)
+  - [Orden recomendado](#orden-recomendado)
+- [Datos disponibles](#datos-disponibles)
 - [Conformidad con el protocolo MCP](#conformidad-con-el-protocolo-mcp)
 - [Desarrollo](#desarrollo)
 - [Solución de problemas](#solución-de-problemas)
@@ -64,7 +67,10 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 - [Privacidad](#privacidad)
 - [Fuente de los datos y atribución](#fuente-de-los-datos-y-atribución)
 - [Enlaces](#enlaces)
-- [Aviso legal](#aviso-legal)
+- [Trabajo en curso y aviso legal](#trabajo-en-curso-y-aviso-legal)
+  - [Trabajo en curso](#trabajo-en-curso)
+  - [Aviso legal](#aviso-legal)
+- [Mantenimiento del paquete y contribuciones](#mantenimiento-del-paquete-y-contribuciones)
 - [Licencia](#licencia)
 
 ## Inicio rápido
@@ -79,6 +85,20 @@ Este servidor permite que cualquier cliente MCP (Claude, Codex, Cursor, VS Code,
 3. Hacer una pregunta: *"¿Cuál es la última participación en España en las elecciones del 29N?"*
 
 ## Instalación
+
+Hay dos formas de usar el servidor: el endpoint alojado (**disponible próximamente**) o una
+copia local que se ejecuta en la propia máquina. La instalación local está disponible hoy.
+
+### Servidor alojado
+
+> **Disponible próximamente.** Todavía no se ha publicado un endpoint público. Cuando se publique,
+> esta sección incluirá la URL y los fragmentos de configuración para cada cliente.
+
+| | |
+| --- | --- |
+| **Endpoint** | *Disponible próximamente* |
+| **Transporte** | Streamable HTTP |
+| **Autenticación** | Ninguna |
 
 ### Ejecutar en local
 
@@ -177,6 +197,24 @@ args = ["run", "--directory", "/ruta/a/elecciones29n-mcp", "elecciones29n-mcp"]
 
 </details>
 
+### Configuración
+
+El servidor se configura con variables de entorno. Todas son opcionales.
+
+| Variable | Valor por defecto | Descripción |
+| --- | --- | --- |
+| `MCP_TRANSPORT` | `stdio` | `stdio`, o `http` (también `streamable-http`) para Streamable HTTP. |
+| `MCP_HOST` | `127.0.0.1` | Dirección de escucha en modo HTTP. Se debe usar `0.0.0.0` solo para exponer el servidor de forma deliberada (por ejemplo, en un contenedor detrás de un proxy inverso): no tiene autenticación. |
+| `MCP_PORT` | `8000` | Puerto en modo HTTP. La ruta del endpoint es `/mcp`. |
+| `ELECCIONES29N_BASE_URL` | `https://resultados.29neleccionesgenerales.com` | Origen de la web de resultados y de su API. También se usa para construir los enlaces a las páginas oficiales. |
+| `ELECCIONES29N_USER_AGENT` | Un User-Agent actual de Chrome de escritorio | User-Agent que se envía a la web. El cortafuegos de la web rechaza los agentes que no son navegadores (véase [Solución de problemas](#solución-de-problemas)). |
+
+Comportamiento integrado (no configurable):
+
+- **Caché.** Las respuestas se guardan en memoria (como máximo 256 entradas; primero se descartan las caducadas y después las menos usadas recientemente): la configuración de la web durante 10 segundos; los resultados de cada territorio durante el intervalo de refresco de la web (hoy, 30 segundos); el árbol de territorios y el catálogo de candidaturas durante 6 horas, o hasta que la configuración anuncie una versión nueva. Si un catálogo recién descargado sigue con la versión anterior (la copia de la web va por detrás de su configuración), se conserva 60 segundos antes de volver a comprobarlo. Las peticiones simultáneas de los mismos datos comparten una sola petición a la web. Las actas en PDF se conservan 5 minutos (como máximo 4).
+- **Hora de obtención.** `source.fetched_at` es la hora en que los datos se obtuvieron realmente de la web, de modo que una respuesta en caché conserva su hora original.
+- **Reintentos.** Hasta 3 intentos ante HTTP 429, 502, 503 y 504 y ante errores de transporte (tiempos de espera agotados, conexiones rechazadas, reiniciadas o truncadas), con espera exponencial o la indicada por `Retry-After` en las respuestas 429/503 (como máximo 10 segundos). Como máximo se ejecutan 8 peticiones a la vez.
+
 ## Preguntas de ejemplo
 
 - "¿Cuál fue la participación en España a las 18:00 y cómo se compara con 2023?"
@@ -222,9 +260,7 @@ El servidor también publica dos recursos:
 | `elecciones29n://instructions` | La guía de uso (el mismo texto que envía como instrucciones del servidor), en Markdown. |
 | `elecciones29n://tally-sheet/{chamber}/{mesa_code}` | Plantilla de recurso: el acta en PDF (`application/pdf`) de una mesa. Su URI la devuelve `elecciones29n_get_tally_sheet`, que nunca incluye el archivo en su resultado. |
 
-Las siete herramientas están anotadas con `readOnlyHint`, `idempotentHint` y `openWorldHint`, y sin `destructiveHint`.
-
-### Flujo habitual
+Cómo usa las herramientas (caso sencillo):
 
 ```mermaid
 sequenceDiagram
@@ -265,23 +301,34 @@ sequenceDiagram
 
 Cada resultado incluye `next_step`, una instrucción breve que indica al asistente qué debe comunicar y qué llamar a continuación (por ejemplo, que no informe de resultados por candidatura mientras no haya empezado el escrutinio).
 
-## Configuración
+Las siete herramientas están anotadas con `readOnlyHint`, `idempotentHint` y `openWorldHint`, y sin `destructiveHint`.
 
-El servidor se configura con variables de entorno. Todas son opcionales.
+### Orden recomendado
 
-| Variable | Valor por defecto | Descripción |
+El servidor no guarda estado, así que este orden es recomendado, no obligatorio: cada herramienta
+valida sus propias entradas y, si falta alguna o es incorrecta, responde con un error que indica qué
+herramienta llamar antes.
+
+| Paso | Herramienta | Entrada que espera |
 | --- | --- | --- |
-| `MCP_TRANSPORT` | `stdio` | `stdio`, o `http` (también `streamable-http`) para Streamable HTTP. |
-| `MCP_HOST` | `127.0.0.1` | Dirección de escucha en modo HTTP. Se debe usar `0.0.0.0` solo para exponer el servidor de forma deliberada (por ejemplo, en un contenedor detrás de un proxy inverso): no tiene autenticación. |
-| `MCP_PORT` | `8000` | Puerto en modo HTTP. La ruta del endpoint es `/mcp`. |
-| `ELECCIONES29N_BASE_URL` | `https://resultados.29neleccionesgenerales.com` | Origen de la web de resultados y de su API. También se usa para construir los enlaces a las páginas oficiales. |
-| `ELECCIONES29N_USER_AGENT` | Un User-Agent actual de Chrome de escritorio | User-Agent que se envía a la web. El cortafuegos de la web rechaza los agentes que no son navegadores (véase [Solución de problemas](#solución-de-problemas)). |
+| 1 | `elecciones29n_get_status` | Nada. Se llama al principio y de nuevo para saber si hay datos nuevos. |
+| 2 | `elecciones29n_search_scopes` | Nombres o códigos oficiales de los territorios que menciona el usuario. |
+| 3 | `elecciones29n_get_scope_results` | Un `scope_id` del paso 2 y, opcionalmente, un `children_level` de sus `child_levels`. |
+| 4 | `elecciones29n_get_winners_map` | Un `scope_id` del paso 2 y un `level` de sus `child_levels`. Solo en la fase 2. |
+| 5 | `elecciones29n_list_parties` | Nada, o una palabra del nombre o de las siglas de un partido. En cualquier momento. |
+| 6 | `elecciones29n_get_polling_stations` | El `scope_id` de un local electoral (nivel 110) del paso 2. |
+| 7 | `elecciones29n_get_tally_sheet` | Un `code` de mesa del paso 6, cuando `scrutiny_records_available` sea `true`. |
 
-Comportamiento integrado (no configurable):
+## Datos disponibles
 
-- **Caché.** Las respuestas se guardan en memoria (como máximo 256 entradas; primero se descartan las caducadas y después las menos usadas recientemente): la configuración de la web durante 10 segundos; los resultados de cada territorio durante el intervalo de refresco de la web (hoy, 30 segundos); el árbol de territorios y el catálogo de candidaturas durante 6 horas, o hasta que la configuración anuncie una versión nueva. Si un catálogo recién descargado sigue con la versión anterior (la copia de la web va por detrás de su configuración), se conserva 60 segundos antes de volver a comprobarlo. Las peticiones simultáneas de los mismos datos comparten una sola petición a la web. Las actas en PDF se conservan 5 minutos (como máximo 4).
-- **Hora de obtención.** `source.fetched_at` es la hora en que los datos se obtuvieron realmente de la web, de modo que una respuesta en caché conserva su hora original.
-- **Reintentos.** Hasta 3 intentos ante HTTP 429, 502, 503 y 504 y ante errores de transporte (tiempos de espera agotados, conexiones rechazadas, reiniciadas o truncadas), con espera exponencial o la indicada por `Retry-After` en las respuestas 429/503 (como máximo 10 segundos). Como máximo se ejecutan 8 peticiones a la vez.
+El servidor cubre las **2** cámaras de las elecciones generales del 29N (Congreso, 350 diputados;
+Senado, 208 senadores), **3** fases de publicación y **8** niveles territoriales, desde España hasta
+las mesas, con cada cifra en sus versiones provisional y definitiva y las elecciones de 2023 como
+referencia de comparación.
+
+El [`Resources/Catalogue.es.md`](Resources/Catalogue.es.md) recoge las cámaras, convocatorias, fases,
+orígenes de datos, niveles, identificadores de ejemplo, códigos de mesa, rutas de la web oficial y
+endpoints de la API, junto con un glosario.
 
 ## Conformidad con el protocolo MCP
 
@@ -321,8 +368,6 @@ uv run pytest
 
 Las pruebas usan copias recortadas de respuestas reales en `tests/fixtures/`, respuestas sintéticas (`synthetic_*.json`, con un PDF mínimo) para los endpoints aún no publicados y una API simulada, por lo que nunca llaman a la web.
 
-Las contribuciones son bienvenidas mediante *issues* y *pull requests*, que deben incluir pruebas y actualizar la documentación cuando cambie el comportamiento.
-
 ## Solución de problemas
 
 | Síntoma | Solución |
@@ -350,6 +395,7 @@ Las contribuciones son bienvenidas mediante *issues* y *pull requests*, que debe
 - **Enlaces oficiales.** `official_url` apunta a rutas de la aplicación de página única de la web. La web responde a esas URL con HTTP 404 y la estructura de la aplicación, que después muestra la página en un navegador; las herramientas que solo comprueban el código HTTP pueden considerarlas enlaces rotos.
 - **Cliente no oficial.** La API es el backend propio de la web. No está documentada como API pública y puede cambiar o bloquear a los clientes automáticos sin previo aviso.
 - **Comparaciones.** Las cifras de la elección anterior corresponden a las elecciones generales del 23 de julio de 2023 (convocatoria `07-23`).
+- **Endpoint alojado.** Todavía no está disponible; debe usarse la instalación local.
 
 ## Privacidad
 
@@ -368,7 +414,14 @@ Los resultados los publica el **Ministerio del Interior (Gobierno de España)** 
 - [Catálogo de cámaras, niveles, fases e identificadores](Resources/Catalogue.es.md)
 - [Guía de uso enviada al cliente](Resources/elecciones29n_mcp_instructions.md) (en inglés)
 
-## Aviso legal
+## Trabajo en curso y aviso legal
+
+### Trabajo en curso
+
+Este proyecto está en desarrollo activo. Las herramientas de mesas y actas dependen de endpoints que
+la web aún no había publicado cuando se escribieron.
+
+### Aviso legal
 
 Este repositorio y su contenido se ofrecen únicamente con fines informativos y técnicos. El uso de este código es responsabilidad de quien lo utiliza.
 
@@ -378,6 +431,12 @@ Al usar este repositorio, se acepta que:
 - Corresponde a quien lo usa revisar y probar el código antes de emplearlo en cualquier entorno de producción o crítico.
 - Cualquier cifra relevante debe contrastarse con la web oficial antes de darla por buena.
 - Los autores **no son responsables** de ningún daño directo, indirecto o consecuente derivado del uso de este software.
+
+## Mantenimiento del paquete y contribuciones
+
+Cualquier contribución es bienvenida y debe hacerse mediante *pull requests* o incidencias (*issues*).
+Las *pull requests* deben incluir pruebas y documentación actualizadas. Si cambia la funcionalidad, hay
+que añadir o actualizar los docstrings de las herramientas (las descripciones que lee el asistente).
 
 ## Licencia
 
