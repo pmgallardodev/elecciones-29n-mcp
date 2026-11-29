@@ -1,0 +1,956 @@
+{
+  "scope": {
+    "codigo": "28",
+    "nombre": "MADRID",
+    "nivel": 30,
+    "numMesas": 7608,
+    "censoINE": 5036558,
+    "censoNoche": 5036558,
+    "padres": [
+      {
+        "nivel": 20,
+        "nombre": "Comunidad de Madrid",
+        "codigo": "12",
+        "isCircuns": 2,
+        "scopeId": "0000000000000000000004c4"
+      },
+      {
+        "nivel": 1,
+        "nombre": "España",
+        "codigo": "1",
+        "isCircuns": 2,
+        "scopeId": "00000000000000000000000b"
+      }
+    ],
+    "apertura": {
+      "envio": 32,
+      "fecha": {
+        "pro": "2026-11-29T08:34:00.011+00:00",
+        "def": "2026-11-29T08:34:00.011+00:00"
+      },
+      "censoAbierto": {
+        "pro": 5036558,
+        "def": 5036558
+      },
+      "porcCensoAbierto": {
+        "pro": 100.0,
+        "def": 100.0
+      },
+      "mesasAbiertas": {
+        "pro": 7608,
+        "def": 7608
+      },
+      "porcMesasAbiertas": {
+        "pro": 100.0,
+        "def": 100.0
+      },
+      "censoSuspendido": {
+        "pro": 0,
+        "def": 0
+      },
+      "porcCensoSuspendido": {
+        "pro": 0.0,
+        "def": 0.0
+      },
+      "mesasSuspendidas": {
+        "pro": 0,
+        "def": 0
+      },
+      "porcMesasSuspendidas": {
+        "pro": 0.0,
+        "def": 0.0
+      }
+    },
+    "avances": {
+      "envio": 15,
+      "fecha": {
+        "pro": "2026-11-29T13:43:03.033+00:00",
+        "def": "2026-11-29T13:43:03.033+00:00"
+      },
+      "avances": [
+        {
+          "orden": 1,
+          "hora": "14:00",
+          "votos": {
+            "pro": 2377003,
+            "def": 2377003
+          },
+          "participacion": {
+            "pro": 47.19,
+            "def": 47.19
+          },
+          "mesas": {
+            "pro": 7608,
+            "def": 7608
+          },
+          "porcentajeMesas": {
+            "pro": 100.0,
+            "def": 100.0
+          },
+          "electores": {
+            "pro": 5036558,
+            "def": 5036558
+          },
+          "porcentajeElectores": {
+            "pro": 100.0,
+            "def": 100.0
+          },
+          "avancesAnt": [
+            {
+              "convocatoria": "07-23",
+              "orden": 1,
+              "hora": "14:00",
+              "votos": {
+                "pro": 1979419,
+                "def": 1979419
+              },
+              "participacion": {
+                "pro": 40.82,
+                "def": 40.82
+              },
+              "deltas": {
+                "votos": 397584,
+                "participacion": 6.37
+              }
+            }
+          ]
+        },
+        {
+          "orden": 2,
+          "hora": "18:00",
+          "votos": {
+            "pro": 0,
+            "def": 0
+          },
+          "participacion": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "mesas": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentajeMesas": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "electores": {
+            "pro": 0,
+            "def": 0
+          },
+          "porcentajeElectores": {
+            "pro": 0.0,
+            "def": 0.0
+          },
+          "avancesAnt": [
+            {
+              "convocatoria": "07-23",
+              "orden": 2,
+              "hora": "18:00",
+              "votos": {
+                "pro": 2603364,
+                "def": 2603364
+              },
+              "participacion": {
+                "pro": 53.69,
+                "def": 53.69
+              },
+              "deltas": {
+                "votos": -2603364,
+                "participacion": -53.69
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "escrutinio": null,
+    "escrutinioAnt": null,
+    "envio": 75,
+    "isCircuns": 1,
+    "mapa": null,
+    "flagVotaCandidato": false,
+    "isCera": null,
+    "imagenId": null,
+    "convocatoria": "11-26",
+    "id": {
+      "scopeId": "000000000000000000000b0e",
+      "eleccion": 2
+    },
+    "showEscrutinio": true
+  },
+  "mapa": [
+    {
+      "codigo": "28001",
+      "nombre": "ACEBEDA (LA)",
+      "nivel": 90,
+      "numMesas": 1,
+      "censoINE": 54,
+      "censoNoche": 54,
+      "padres": [
+        {
+          "nivel": 85,
+          "nombre": "Colmenar Viejo",
+          "codigo": "2803",
+          "isCircuns": 0,
+          "scopeId": "000000000000000000044741"
+        },
+        {
+          "nivel": 50,
+          "nombre": "Sierra Norte",
+          "codigo": "1202",
+          "isCircuns": 0,
+          "scopeId": "00000000000000000001d5ba"
+        },
+        {
+          "nivel": 30,
+          "nombre": "Madrid",
+          "codigo": "28",
+          "isCircuns": 1,
+          "scopeId": "000000000000000000000b0e"
+        },
+        {
+          "nivel": 20,
+          "nombre": "Comunidad de Madrid",
+          "codigo": "12",
+          "isCircuns": 2,
+          "scopeId": "0000000000000000000004c4"
+        }
+      ],
+      "apertura": {
+        "envio": 5,
+        "fecha": {
+          "pro": "2026-11-29T07:13:00.010+00:00",
+          "def": "2026-11-29T07:13:00.010+00:00"
+        },
+        "censoAbierto": {
+          "pro": 54,
+          "def": 54
+        },
+        "porcCensoAbierto": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "mesasAbiertas": {
+          "pro": 1,
+          "def": 1
+        },
+        "porcMesasAbiertas": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "censoSuspendido": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcCensoSuspendido": {
+          "pro": 0.0,
+          "def": 0.0
+        },
+        "mesasSuspendidas": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcMesasSuspendidas": {
+          "pro": 0.0,
+          "def": 0.0
+        }
+      },
+      "avances": {
+        "envio": 2,
+        "fecha": {
+          "pro": "2026-11-29T13:04:03.012+00:00",
+          "def": "2026-11-29T13:04:03.012+00:00"
+        },
+        "avances": [
+          {
+            "orden": 1,
+            "hora": "14:00",
+            "votos": {
+              "pro": 29,
+              "def": 29
+            },
+            "participacion": {
+              "pro": 53.7,
+              "def": 53.7
+            },
+            "mesas": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentajeMesas": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "electores": {
+              "pro": 54,
+              "def": 54
+            },
+            "porcentajeElectores": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 1,
+                "hora": "14:00",
+                "votos": {
+                  "pro": 34,
+                  "def": 34
+                },
+                "participacion": {
+                  "pro": 53.96,
+                  "def": 53.96
+                },
+                "deltas": {
+                  "votos": -5,
+                  "participacion": -0.26
+                }
+              }
+            ]
+          },
+          {
+            "orden": 2,
+            "hora": "18:00",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "participacion": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "mesas": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeMesas": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "electores": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeElectores": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 2,
+                "hora": "18:00",
+                "votos": {
+                  "pro": 40,
+                  "def": 40
+                },
+                "participacion": {
+                  "pro": 63.49,
+                  "def": 63.49
+                },
+                "deltas": {
+                  "votos": -40,
+                  "participacion": -63.49
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "escrutinio": null,
+      "escrutinioAnt": null,
+      "envio": 75,
+      "isCircuns": 0,
+      "mapa": null,
+      "flagVotaCandidato": false,
+      "isCera": null,
+      "imagenId": null,
+      "convocatoria": "11-26",
+      "id": {
+        "scopeId": "0000000000000000002aba3e",
+        "eleccion": 2
+      }
+    },
+    {
+      "codigo": "28002",
+      "nombre": "AJALVIR",
+      "nivel": 90,
+      "numMesas": 5,
+      "censoINE": 3667,
+      "censoNoche": 3667,
+      "padres": [
+        {
+          "nivel": 85,
+          "nombre": "Alcalá de Henares",
+          "codigo": "2801",
+          "isCircuns": 0,
+          "scopeId": "000000000000000000044679"
+        },
+        {
+          "nivel": 50,
+          "nombre": "Corredor del Henares",
+          "codigo": "1203",
+          "isCircuns": 0,
+          "scopeId": "00000000000000000001d61e"
+        },
+        {
+          "nivel": 30,
+          "nombre": "Madrid",
+          "codigo": "28",
+          "isCircuns": 1,
+          "scopeId": "000000000000000000000b0e"
+        },
+        {
+          "nivel": 20,
+          "nombre": "Comunidad de Madrid",
+          "codigo": "12",
+          "isCircuns": 2,
+          "scopeId": "0000000000000000000004c4"
+        }
+      ],
+      "apertura": {
+        "envio": 6,
+        "fecha": {
+          "pro": "2026-11-29T07:16:00.013+00:00",
+          "def": "2026-11-29T07:16:00.013+00:00"
+        },
+        "censoAbierto": {
+          "pro": 3667,
+          "def": 3667
+        },
+        "porcCensoAbierto": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "mesasAbiertas": {
+          "pro": 5,
+          "def": 5
+        },
+        "porcMesasAbiertas": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "censoSuspendido": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcCensoSuspendido": {
+          "pro": 0.0,
+          "def": 0.0
+        },
+        "mesasSuspendidas": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcMesasSuspendidas": {
+          "pro": 0.0,
+          "def": 0.0
+        }
+      },
+      "avances": {
+        "envio": 3,
+        "fecha": {
+          "pro": "2026-11-29T13:07:03.011+00:00",
+          "def": "2026-11-29T13:07:03.011+00:00"
+        },
+        "avances": [
+          {
+            "orden": 1,
+            "hora": "14:00",
+            "votos": {
+              "pro": 1618,
+              "def": 1618
+            },
+            "participacion": {
+              "pro": 44.12,
+              "def": 44.12
+            },
+            "mesas": {
+              "pro": 5,
+              "def": 5
+            },
+            "porcentajeMesas": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "electores": {
+              "pro": 3667,
+              "def": 3667
+            },
+            "porcentajeElectores": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 1,
+                "hora": "14:00",
+                "votos": {
+                  "pro": 1260,
+                  "def": 1260
+                },
+                "participacion": {
+                  "pro": 37.3,
+                  "def": 37.3
+                },
+                "deltas": {
+                  "votos": 358,
+                  "participacion": 6.82
+                }
+              }
+            ]
+          },
+          {
+            "orden": 2,
+            "hora": "18:00",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "participacion": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "mesas": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeMesas": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "electores": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeElectores": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 2,
+                "hora": "18:00",
+                "votos": {
+                  "pro": 1684,
+                  "def": 1684
+                },
+                "participacion": {
+                  "pro": 49.85,
+                  "def": 49.85
+                },
+                "deltas": {
+                  "votos": -1684,
+                  "participacion": -49.85
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "escrutinio": null,
+      "escrutinioAnt": null,
+      "envio": 75,
+      "isCircuns": 0,
+      "mapa": null,
+      "flagVotaCandidato": false,
+      "isCera": null,
+      "imagenId": null,
+      "convocatoria": "11-26",
+      "id": {
+        "scopeId": "0000000000000000002abaa2",
+        "eleccion": 2
+      }
+    },
+    {
+      "codigo": "28003",
+      "nombre": "ALAMEDA DEL VALLE",
+      "nivel": 90,
+      "numMesas": 1,
+      "censoINE": 187,
+      "censoNoche": 187,
+      "padres": [
+        {
+          "nivel": 85,
+          "nombre": "Colmenar Viejo",
+          "codigo": "2803",
+          "isCircuns": 0,
+          "scopeId": "000000000000000000044741"
+        },
+        {
+          "nivel": 50,
+          "nombre": "Sierra Norte",
+          "codigo": "1202",
+          "isCircuns": 0,
+          "scopeId": "00000000000000000001d5ba"
+        },
+        {
+          "nivel": 30,
+          "nombre": "Madrid",
+          "codigo": "28",
+          "isCircuns": 1,
+          "scopeId": "000000000000000000000b0e"
+        },
+        {
+          "nivel": 20,
+          "nombre": "Comunidad de Madrid",
+          "codigo": "12",
+          "isCircuns": 2,
+          "scopeId": "0000000000000000000004c4"
+        }
+      ],
+      "apertura": {
+        "envio": 2,
+        "fecha": {
+          "pro": "2026-11-29T07:04:00.012+00:00",
+          "def": "2026-11-29T07:04:00.012+00:00"
+        },
+        "censoAbierto": {
+          "pro": 187,
+          "def": 187
+        },
+        "porcCensoAbierto": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "mesasAbiertas": {
+          "pro": 1,
+          "def": 1
+        },
+        "porcMesasAbiertas": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "censoSuspendido": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcCensoSuspendido": {
+          "pro": 0.0,
+          "def": 0.0
+        },
+        "mesasSuspendidas": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcMesasSuspendidas": {
+          "pro": 0.0,
+          "def": 0.0
+        }
+      },
+      "avances": {
+        "envio": 3,
+        "fecha": {
+          "pro": "2026-11-29T13:07:03.011+00:00",
+          "def": "2026-11-29T13:07:03.011+00:00"
+        },
+        "avances": [
+          {
+            "orden": 1,
+            "hora": "14:00",
+            "votos": {
+              "pro": 94,
+              "def": 94
+            },
+            "participacion": {
+              "pro": 50.26,
+              "def": 50.26
+            },
+            "mesas": {
+              "pro": 1,
+              "def": 1
+            },
+            "porcentajeMesas": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "electores": {
+              "pro": 187,
+              "def": 187
+            },
+            "porcentajeElectores": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 1,
+                "hora": "14:00",
+                "votos": {
+                  "pro": 75,
+                  "def": 75
+                },
+                "participacion": {
+                  "pro": 39.06,
+                  "def": 39.06
+                },
+                "deltas": {
+                  "votos": 19,
+                  "participacion": 11.2
+                }
+              }
+            ]
+          },
+          {
+            "orden": 2,
+            "hora": "18:00",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "participacion": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "mesas": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeMesas": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "electores": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeElectores": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 2,
+                "hora": "18:00",
+                "votos": {
+                  "pro": 117,
+                  "def": 117
+                },
+                "participacion": {
+                  "pro": 60.93,
+                  "def": 60.93
+                },
+                "deltas": {
+                  "votos": -117,
+                  "participacion": -60.93
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "escrutinio": null,
+      "escrutinioAnt": null,
+      "envio": 75,
+      "isCircuns": 0,
+      "mapa": null,
+      "flagVotaCandidato": false,
+      "isCera": null,
+      "imagenId": null,
+      "convocatoria": "11-26",
+      "id": {
+        "scopeId": "0000000000000000002abb06",
+        "eleccion": 2
+      }
+    },
+    {
+      "codigo": "28004",
+      "nombre": "ÁLAMO (EL)",
+      "nivel": 90,
+      "numMesas": 12,
+      "censoINE": 7535,
+      "censoNoche": 7535,
+      "padres": [
+        {
+          "nivel": 85,
+          "nombre": "Navalcarnero",
+          "codigo": "2805",
+          "isCircuns": 0,
+          "scopeId": "000000000000000000044809"
+        },
+        {
+          "nivel": 50,
+          "nombre": "Zona Sur",
+          "codigo": "1204",
+          "isCircuns": 0,
+          "scopeId": "00000000000000000001d682"
+        },
+        {
+          "nivel": 30,
+          "nombre": "Madrid",
+          "codigo": "28",
+          "isCircuns": 1,
+          "scopeId": "000000000000000000000b0e"
+        },
+        {
+          "nivel": 20,
+          "nombre": "Comunidad de Madrid",
+          "codigo": "12",
+          "isCircuns": 2,
+          "scopeId": "0000000000000000000004c4"
+        }
+      ],
+      "apertura": {
+        "envio": 11,
+        "fecha": {
+          "pro": "2026-11-29T07:31:00.011+00:00",
+          "def": "2026-11-29T07:31:00.011+00:00"
+        },
+        "censoAbierto": {
+          "pro": 7535,
+          "def": 7535
+        },
+        "porcCensoAbierto": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "mesasAbiertas": {
+          "pro": 12,
+          "def": 12
+        },
+        "porcMesasAbiertas": {
+          "pro": 100.0,
+          "def": 100.0
+        },
+        "censoSuspendido": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcCensoSuspendido": {
+          "pro": 0.0,
+          "def": 0.0
+        },
+        "mesasSuspendidas": {
+          "pro": 0,
+          "def": 0
+        },
+        "porcMesasSuspendidas": {
+          "pro": 0.0,
+          "def": 0.0
+        }
+      },
+      "avances": {
+        "envio": 2,
+        "fecha": {
+          "pro": "2026-11-29T13:04:03.012+00:00",
+          "def": "2026-11-29T13:04:03.012+00:00"
+        },
+        "avances": [
+          {
+            "orden": 1,
+            "hora": "14:00",
+            "votos": {
+              "pro": 3260,
+              "def": 3260
+            },
+            "participacion": {
+              "pro": 43.26,
+              "def": 43.26
+            },
+            "mesas": {
+              "pro": 12,
+              "def": 12
+            },
+            "porcentajeMesas": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "electores": {
+              "pro": 7535,
+              "def": 7535
+            },
+            "porcentajeElectores": {
+              "pro": 100.0,
+              "def": 100.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 1,
+                "hora": "14:00",
+                "votos": {
+                  "pro": 2547,
+                  "def": 2547
+                },
+                "participacion": {
+                  "pro": 35.91,
+                  "def": 35.91
+                },
+                "deltas": {
+                  "votos": 713,
+                  "participacion": 7.35
+                }
+              }
+            ]
+          },
+          {
+            "orden": 2,
+            "hora": "18:00",
+            "votos": {
+              "pro": 0,
+              "def": 0
+            },
+            "participacion": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "mesas": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeMesas": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "electores": {
+              "pro": 0,
+              "def": 0
+            },
+            "porcentajeElectores": {
+              "pro": 0.0,
+              "def": 0.0
+            },
+            "avancesAnt": [
+              {
+                "convocatoria": "07-23",
+                "orden": 2,
+                "hora": "18:00",
+                "votos": {
+                  "pro": 3578,
+                  "def": 3578
+                },
+                "participacion": {
+                  "pro": 50.45,
+                  "def": 50.45
+                },
+                "deltas": {
+                  "votos": -3578,
+                  "participacion": -50.45
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "escrutinio": null,
+      "escrutinioAnt": null,
+      "envio": 75,
+      "isCircuns": 0,
+      "mapa": null,
+      "flagVotaCandidato": false,
+      "isCera": null,
+      "imagenId": null,
+      "convocatoria": "11-26",
+      "id": {
+        "scopeId": "0000000000000000002abb6a",
+        "eleccion": 2
+      }
+    }
+  ]
+}

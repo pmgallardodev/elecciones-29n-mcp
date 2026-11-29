@@ -1,0 +1,127 @@
+{
+  "version": 12,
+  "elecciones": [
+    {
+      "eleccion": 2,
+      "convocatoria": {
+        "07-23": {
+          "partidos": {
+            "1": {
+              "nombre": "FRENTE OBRERO",
+              "siglas": "FO",
+              "agrupacion": "1",
+              "color": "#4D0C0F"
+            },
+            "10": {
+              "nombre": "SUMAR",
+              "siglas": "SUMAR",
+              "agrupacion": "10",
+              "color": "#FF0B57"
+            },
+            "11": {
+              "nombre": "SUMAR ANDALUCÍA",
+              "siglas": "SUMAR",
+              "agrupacion": "10",
+              "color": "#FF0B57"
+            },
+            "12": {
+              "nombre": "ADELANTE ANDALUCÍA",
+              "siglas": "ADELANTE ANDALUCÍA",
+              "agrupacion": "12",
+              "color": "#28CA7E"
+            }
+          }
+        },
+        "11-26": {
+          "partidos": {
+            "1": {
+              "nombre": "PARTIDO SOCIALISTA OBRERO ESPAÑOL",
+              "siglas": "PSOE",
+              "agrupacion": "1",
+              "color": "#e11318"
+            },
+            "10": {
+              "nombre": "ESCAÑOS EN BLANCO PARA DEJAR ESCAÑOS VACÍOS",
+              "siglas": "ESCAÑOS EN BLANCO",
+              "agrupacion": "10",
+              "color": "#694821"
+            },
+            "102": {
+              "nombre": "FALANGE ESPAÑOLA DE LAS JONS",
+              "siglas": "FE de las JONS",
+              "agrupacion": "102",
+              "color": "#666633"
+            },
+            "104": {
+              "nombre": "POR UN MUNDO MÁS JUSTO",
+              "siglas": "MUNDO+JUSTO",
+              "agrupacion": "9",
+              "color": "#F8CFAA"
+            }
+          }
+        }
+      }
+    },
+    {
+      "eleccion": 3,
+      "convocatoria": {
+        "07-23": {
+          "partidos": {
+            "10": {
+              "nombre": "SUMAR",
+              "siglas": "SUMAR",
+              "agrupacion": "10",
+              "color": "#FF0B57"
+            },
+            "11": {
+              "nombre": "SUMAR ANDALUCÍA",
+              "siglas": "SUMAR",
+              "agrupacion": "10",
+              "color": "#FF0B57"
+            },
+            "12": {
+              "nombre": "ADELANTE ANDALUCÍA",
+              "siglas": "ADELANTE ANDALUCÍA",
+              "agrupacion": "12",
+              "color": "#28CA7E"
+            },
+            "13": {
+              "nombre": "CAMINANDO JUNTOS",
+              "siglas": "CJ",
+              "agrupacion": "13",
+              "color": "#0A3372"
+            }
+          }
+        },
+        "11-26": {
+          "partidos": {
+            "1": {
+              "nombre": "PARTIDO SOCIALISTA OBRERO ESPAÑOL",
+              "siglas": "PSOE",
+              "agrupacion": "1",
+              "color": "#e11318"
+            },
+            "10": {
+              "nombre": "ESCAÑOS EN BLANCO PARA DEJAR ESCAÑOS VACÍOS",
+              "siglas": "ESCAÑOS EN BLANCO",
+              "agrupacion": "10",
+              "color": "#694821"
+            },
+            "100": {
+              "nombre": "SENADO DE PROGRESO",
+              "siglas": "SDP (PSOE-COMPROMIS-EUPV)",
+              "agrupacion": "84",
+              "color": "#9CD353"
+            },
+            "102": {
+              "nombre": "FALANGE ESPAÑOLA DE LAS JONS",
+              "siglas": "FE de las JONS",
+              "agrupacion": "102",
+              "color": "#666633"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

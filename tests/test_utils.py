@@ -1,0 +1,270 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Unit tests for elecciones29n_mcp.utils (search, value selection and normalizers).
+
+Inputs are the trimmed live samples in tests/fixtures/ (fetched during phase 1, so
+count figures are zero); phase-2 behaviour is tested on copies with injected values.
+"""
+
+import pytest
+
+from elecciones29n_mcp.utils import (
+    NomenclatorIndex,
+    PartyCatalog,
+    build_children,
+    build_constitution,
+    build_count,
+    build_status_fields,
+    build_turnout,
+    build_winners,
+    normalize_text,
+    official_scope_url,
+    pick,
+    tally_winners,
+)
+
+SPAIN = "00000000000000000000000b"
+MADRID_PROVINCE = "000000000000000000000b0e"
+MADRID_CITY = "0000000000000000002ad8b6"
+EIVISSA = "000000000000000000001cca"
+
+
+@pytest.fixture
+def congreso(load_fixture):
+    return NomenclatorIndex(load_fixture("nomenclator"), elec=2)
+
+
+@pytest.fixture
+def senado(load_fixture):
+    return NomenclatorIndex(load_fixture("nomenclator"), elec=3)
+
+
+@pytest.fixture
+def parties(load_fixture):
+    return PartyCatalog(load_fixture("partidos_color_agrup"))
+
+
+def names(results):
+    return [node["n"] for node, _ in results]
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def test_normalize_text_removes_accents_case_and_punctuation():
+    assert normalize_text("Andalucía") == "andalucia"
+    assert normalize_text("  ACEBEDA (LA) ") == "acebeda la"
+    assert normalize_text("Alacant/Alicante") == "alacant alicante"
+
+
+def test_pick_selects_the_data_source():
+    assert pick({"pro": 1, "def": 2}, "pro") == 1
+    assert pick({"pro": 1, "def": 2}, "def") == 2
+    assert pick(7, "def") == 7
+    assert pick(None, "pro") is None
+    assert pick({"def": 2}, "pro") is None
+
+
+def test_official_scope_url_follows_the_website_routes():
+    base = "https://site.example"
+    assert official_scope_url(base, 2, "congreso", 0) == f"{base}/escrutinio/congreso"
+    assert official_scope_url(base, 2, "senado", 3) == f"{base}/escrutinio/senado/3"
+    assert official_scope_url(base, 1, "congreso", 3) == f"{base}/avances/3"
+    assert official_scope_url(base, 0, "congreso", None) == f"{base}/mesas"
+
+
+# ---------------------------------------------------------------------------
+# Nomenclator
+# ---------------------------------------------------------------------------
+
+
+def test_index_reads_version_levels_and_nodes(congreso):
+    assert congreso.version == 14
+    assert congreso.level_label(30) == "PROVINCIA"
+    assert congreso.level_label(999) == "LEVEL 999"
+    assert congreso.get(SPAIN)["n"] == "España"
+    assert congreso.get("ffffffffffffffffffffffff") is None
+
+
+def test_search_is_accent_and_case_insensitive_and_ranks_exact_names_first(congreso):
+    results, total = congreso.search(["madrid"])
+    assert names(results) == ["Madrid", "MADRID", "Comunidad de Madrid"]
+    assert total == 3
+    assert names(congreso.search(["ANDALUCIA"])[0]) == ["Andalucía"]
+
+
+def test_search_ignores_stop_words_and_reports_matched_queries(congreso):
+    results, _ = congreso.search(["Comunidad de Madrid", "Narnia"])
+    assert names(results) == ["Comunidad de Madrid"]
+    assert results[0][1] == ["Comunidad de Madrid"]
+
+
+def test_search_by_ine_code_or_scope_id(congreso):
+    assert names(congreso.search(["28079"])[0]) == ["MADRID"]
+    assert names(congreso.search(["28"])[0]) == ["Madrid"]
+    assert names(congreso.search([MADRID_PROVINCE.upper()])[0]) == ["Madrid"]
+
+
+def test_search_level_filter_and_limit(congreso):
+    assert names(congreso.search(["madrid"], level=20)[0]) == ["Comunidad de Madrid"]
+    results, total = congreso.search(["madrid"], limit=1)
+    assert len(results) == 1 and total == 3
+
+
+def test_parents_are_resolved_recursively_from_the_top(congreso):
+    parents = congreso.parents(congreso.get(MADRID_CITY))
+    assert [p["n"] for p in parents] == ["España", "Comunidad de Madrid", "Madrid"]
+    assert congreso.parents(congreso.get(EIVISSA)) == []
+
+
+def test_child_levels_and_constituency_relation_depend_on_the_chamber(congreso, senado):
+    assert congreso.child_levels(congreso.get(SPAIN)) == [20, 30]
+    assert congreso.child_levels(congreso.get(MADRID_CITY)) == []
+    assert congreso.is_constituency(congreso.get(MADRID_PROVINCE)) is True
+    assert congreso.is_constituency(congreso.get(SPAIN)) is False
+    assert congreso.is_constituency(congreso.get(EIVISSA)) is False
+    assert senado.is_constituency(senado.get(EIVISSA)) is True
+    assert congreso.index_of(MADRID_PROVINCE) == 3
+
+
+# ---------------------------------------------------------------------------
+# Parties
+# ---------------------------------------------------------------------------
+
+
+def test_party_catalog_lookup_by_election_and_call(parties):
+    assert parties.version == 12
+    psoe = parties.get(2, "11-26", "1")
+    assert (psoe.acronym, psoe.name, psoe.color) == ("PSOE", "PARTIDO SOCIALISTA OBRERO ESPAÑOL", "#e11318")
+    assert parties.get(2, "07-23", "10").acronym == "SUMAR"
+    assert parties.get(3, "11-26", "100").acronym == "SDP (PSOE-COMPROMIS-EUPV)"
+    assert parties.get(2, "11-26", "nope") is None
+    assert {p.code for p in parties.for_call(2, "11-26")} == {"1", "10", "102", "104"}
+
+
+# ---------------------------------------------------------------------------
+# Status, constitution and turnout (day data)
+# ---------------------------------------------------------------------------
+
+
+def test_build_status_fields(load_fixture):
+    fields = build_status_fields(load_fixture("config_web"))
+    assert fields["phase"] == 1
+    assert fields["phase_label"] == "voter turnout updates"
+    assert fields["turnout_update"] == 1
+    assert fields["active_data_source"] == "pro"
+    assert fields["polling_interval_seconds"] == 30
+    assert fields["alert"] is None
+    assert fields["versions"].model_dump() == {"config": 177, "nomenclator": 14, "parties": 12}
+
+
+def test_build_status_fields_returns_active_alert_in_spanish(load_fixture):
+    config = load_fixture("config_web")
+    config["alert"] = {"isActive": True, "message": {"es": "Aviso oficial", "en": "Notice"}}
+    assert build_status_fields(config)["alert"] == "Aviso oficial"
+
+
+def test_build_constitution_and_turnout(load_fixture):
+    scope = load_fixture("scope_day_nacional_nomap")["scope"]
+    constitution = build_constitution(scope["apertura"], "pro")
+    assert constitution.polling_stations_open == 61033
+    assert constitution.polling_stations_open_pct == 100.0
+    turnout = build_turnout(scope["avances"], "pro")
+    first, second = turnout.updates
+    assert (first.time, first.votes, first.turnout_pct, first.published) == ("14:00", 16448547, 45.74, True)
+    assert first.previous.call == "07-23"
+    assert (first.previous.turnout_pct, first.previous.delta_turnout_pct) == (40.48, 5.26)
+    assert first.previous.delta_votes == 2221655
+    assert second.time == "18:00" and second.published is False
+    assert turnout.latest_published.time == "14:00"
+    assert build_turnout(None, "pro") is None
+
+
+# ---------------------------------------------------------------------------
+# Count (night data)
+# ---------------------------------------------------------------------------
+
+
+def test_build_count_before_counting_starts(load_fixture, parties):
+    scope = load_fixture("scope_night_nacional_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=2)
+    assert count.started is False
+    assert count.seats_at_stake == 350
+    assert count.previous.call == "07-23"
+    assert count.previous.turnout_pct == 70.4
+    psoe = next(p for p in count.parties if p.code == "1")
+    assert psoe.acronym == "PSOE"
+    assert psoe.previous.code == "2"
+    assert psoe.previous.seats == 122
+    assert build_count(None, None, "pro", parties, elec=2) is None
+
+
+def test_build_count_with_results_sorts_parties_by_seats_then_votes(load_fixture, parties):
+    escrutinio = load_fixture("scope_night_nacional_nomap")["scope"]["escrutinio"]
+    escrutinio["mesasEscrutadas"] = {"pro": 100, "def": 0}
+    escrutinio["porcMesasEscrutadas"] = {"pro": 12.5, "def": 0.0}
+    escrutinio["votosTotales"] = {"pro": 5000, "def": 0}
+    escrutinio["partidos"] = [
+        {"codigo": "10", "cargos": {"pro": 0, "def": 0}, "votos": {"pro": 900, "def": 0},
+         "porcentaje": {"pro": 18.0, "def": 0.0}},
+        {"codigo": "1", "cargos": {"pro": 2, "def": 0}, "votos": {"pro": 1500, "def": 0},
+         "porcentaje": {"pro": 30.0, "def": 0.0}},
+        {"codigo": "unknown", "cargos": {"pro": 0, "def": 0}, "votos": {"pro": 950, "def": 0},
+         "porcentaje": {"pro": 19.0, "def": 0.0}},
+    ]
+    count = build_count(escrutinio, None, "pro", parties, elec=2)
+    assert count.started is True
+    assert count.counted_pct == 12.5
+    assert [p.code for p in count.parties] == ["1", "unknown", "10"]
+    assert count.parties[0].seats == 2 and count.parties[0].votes_pct == 30.0
+    assert count.parties[1].acronym is None
+    assert build_count(escrutinio, None, "def", parties, elec=2).started is False
+
+
+def test_build_count_includes_senate_candidates(load_fixture, parties):
+    scope = load_fixture("scope_night_senado_provincia_nomap")["scope"]
+    count = build_count(scope["escrutinio"], scope["escrutinioAnt"], "pro", parties, elec=3)
+    assert count.seats_at_stake == 4
+    assert len(count.candidates) == 4
+    names_ = {c.name for c in count.candidates}
+    assert "Pedro Rollán Ojeda" in names_
+    assert all(c.elected is False for c in count.candidates)
+
+
+# ---------------------------------------------------------------------------
+# Children and winners maps
+# ---------------------------------------------------------------------------
+
+
+def test_build_children_from_day_map(load_fixture, congreso, parties):
+    mapa = load_fixture("scope_day_provincia_map90")["mapa"]
+    children = build_children(mapa, "pro", parties, 2, congreso)
+    assert len(children) == 4
+    first = children[0]
+    assert (first.code, first.name, first.level, first.level_label) == ("28001", "ACEBEDA (LA)", 90, "MUNICIPIO")
+    assert first.latest_turnout_pct == 53.7 and first.latest_turnout_time == "14:00"
+    assert first.leading_party is None
+
+
+def test_build_winners_before_and_after_counting(load_fixture, congreso, parties):
+    mapa = load_fixture("scope_night_top_ganadores_map30")["mapa"]
+    before = build_winners(mapa, "pro", parties, 2, congreso)
+    assert [w.winner for w in before] == [None] * 4
+    assert before[0].name == "A CORUÑA" and before[0].seats_at_stake == 8
+
+    mapa[0]["escrutinio"]["porcCensoNocheEscrutado"] = {"pro": 55.5, "def": 0.0}
+    mapa[0]["escrutinio"]["partidos"] = [
+        {"codigo": "1", "cargos": {"pro": 3, "def": 0}, "votos": {"pro": 1000, "def": 0},
+         "porcentaje": {"pro": 40.0, "def": 0.0}},
+        {"codigo": "10", "cargos": {"pro": 5, "def": 0}, "votos": {"pro": 1200, "def": 0},
+         "porcentaje": {"pro": 48.0, "def": 0.0}},
+    ]
+    mapa[1]["escrutinio"]["partidoGanador"] = "1"
+    mapa[1]["escrutinio"]["partidoGanadorCargos"] = {"pro": 2, "def": 0}
+    after = build_winners(mapa, "pro", parties, 2, congreso)
+    assert after[0].winner.acronym == "ESCAÑOS EN BLANCO"
+    assert (after[0].winner_seats, after[0].counted_pct) == (5, 55.5)
+    assert after[1].winner.acronym == "PSOE" and after[1].winner_seats == 2
+    tally = tally_winners(after)
+    assert [(t.code, t.territories_won, t.seats) for t in tally] == [("10", 1, 5), ("1", 1, 2)]

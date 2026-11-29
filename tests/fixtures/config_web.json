@@ -1,0 +1,236 @@
+{
+  "version": 177,
+  "grupo": 20,
+  "versionLanguages": 0,
+  "versionNomenclator": 14,
+  "versionImages": 0,
+  "numeroDeAvance": 1,
+  "numeroDeFase": 1,
+  "press": {
+    "liveUrl": "https://d1cjvgbnuldeus.cloudfront.net/index.m3u8",
+    "origin": "https://resultados.29neleccionesgenerales.es",
+    "videos": [
+      {
+        "id": "tenant-generales-video-1430",
+        "path": "/videos/video1430.mp4",
+        "startDate": "2026-11-29T14:30",
+        "status": "deferred",
+        "title": {
+          "es": "Primer avance",
+          "val": "Primer avanç",
+          "ca": "Primer avanç",
+          "gl": "Primeiro avance",
+          "eu": "Lehen aurrerapena",
+          "en": "First update"
+        }
+      },
+      {
+        "id": "tenant-generales-video-1030",
+        "path": "/videos/video1030.mp4",
+        "startDate": "2026-11-29T10:30",
+        "status": "deferred",
+        "title": {
+          "es": "Constitución de mesas",
+          "val": "Constitució de meses",
+          "ca": "Constitució de meses",
+          "gl": "Constitución de mesas",
+          "eu": "Mahaien eraketa",
+          "en": "Polling station set-up"
+        }
+      }
+    ]
+  },
+  "downloads": {
+    "origin": "https://resultados.29neleccionesgenerales.es",
+    "groups": [
+      {
+        "id": "dossier",
+        "title": {
+          "es": "Descarga dossier",
+          "val": "Descàrrega dossier",
+          "ca": "Descàrrega dossier",
+          "gl": "Descarga dossier",
+          "eu": "Dossierra deskargatu",
+          "en": "Dossier download"
+        },
+        "folders": [
+          {
+            "path": "pro",
+            "title": {
+              "es": "Provisionales",
+              "val": "Provisionales",
+              "ca": "Provisionales",
+              "gl": "Provisionales",
+              "eu": "Provisionales",
+              "en": "Provisionales"
+            }
+          },
+          {
+            "path": "def",
+            "title": {
+              "es": "Definitivos",
+              "val": "Definitivos",
+              "ca": "Definitivos",
+              "gl": "Definitivos",
+              "eu": "Definitivos",
+              "en": "Definitivos"
+            }
+          }
+        ],
+        "links": []
+      },
+      {
+        "id": "electron",
+        "title": {
+          "es": "Aplicación de consulta",
+          "val": "Aplicació de consulta",
+          "ca": "Aplicació de consulta",
+          "gl": "Aplicación de consulta",
+          "eu": "Kontsulta-aplikazioa",
+          "en": "Results app"
+        },
+        "folders": [
+          {
+            "path": "pro",
+            "title": {
+              "es": "Provisionales",
+              "val": "Provisionales",
+              "ca": "Provisionales",
+              "gl": "Provisionales",
+              "eu": "Provisionales",
+              "en": "Provisionales"
+            }
+          },
+          {
+            "path": "def",
+            "title": {
+              "es": "Definitivos",
+              "val": "Definitivos",
+              "ca": "Definitivos",
+              "gl": "Definitivos",
+              "eu": "Definitivos",
+              "en": "Definitivos"
+            }
+          }
+        ],
+        "links": []
+      },
+      {
+        "id": "resultados",
+        "title": {
+          "es": "Resultados de mesa",
+          "val": "Resultats de mesa",
+          "ca": "Resultats de mesa",
+          "gl": "Resultados de mesa",
+          "eu": "Mahaiko emaitzak",
+          "en": "Polling station results"
+        },
+        "disclaimer": {
+          "es": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "val": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "ca": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "gl": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "eu": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+          "en": "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.\n\nDuis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum."
+        },
+        "folders": [
+          {
+            "path": "pro",
+            "title": {
+              "es": "Provisionales",
+              "val": "Provisionales",
+              "ca": "Provisionales",
+              "gl": "Provisionales",
+              "eu": "Provisionales",
+              "en": "Provisionales"
+            }
+          },
+          {
+            "path": "pro/congreso",
+            "title": {
+              "es": "Congreso",
+              "val": "Congreso",
+              "ca": "Congreso",
+              "gl": "Congreso",
+              "eu": "Congreso",
+              "en": "Congreso"
+            },
+            "color": "blue"
+          },
+          {
+            "path": "pro/senado",
+            "title": {
+              "es": "Senado",
+              "val": "Senado",
+              "ca": "Senado",
+              "gl": "Senado",
+              "eu": "Senado",
+              "en": "Senado"
+            },
+            "color": "amber"
+          },
+          {
+            "path": "def",
+            "title": {
+              "es": "Definitivos",
+              "val": "Definitivos",
+              "ca": "Definitivos",
+              "gl": "Definitivos",
+              "eu": "Definitivos",
+              "en": "Definitivos"
+            }
+          },
+          {
+            "path": "def/congreso",
+            "title": {
+              "es": "Congreso",
+              "val": "Congreso",
+              "ca": "Congreso",
+              "gl": "Congreso",
+              "eu": "Congreso",
+              "en": "Congreso"
+            },
+            "color": "blue"
+          },
+          {
+            "path": "def/senado",
+            "title": {
+              "es": "Senado",
+              "val": "Senado",
+              "ca": "Senado",
+              "gl": "Senado",
+              "eu": "Senado",
+              "en": "Senado"
+            },
+            "color": "amber"
+          }
+        ],
+        "links": []
+      }
+    ]
+  },
+  "alert": {
+    "isActive": false,
+    "message": {}
+  },
+  "isOpen": true,
+  "polling": {
+    "isActive": false,
+    "interval_MS": 30000
+  },
+  "source": "pro",
+  "waterMark": {
+    "es": "",
+    "val": "",
+    "ca": "",
+    "gl": "",
+    "eu": "",
+    "en": ""
+  },
+  "versionPartidosColor": 12,
+  "scrutinyRecordsAvailable": false,
+  "i18nOverrides": {},
+  "adminTemplateVersion": 5,
+  "downloadsHomeCard": false,
+  "id": "6ae320fe549abc91aee645fd"
+}

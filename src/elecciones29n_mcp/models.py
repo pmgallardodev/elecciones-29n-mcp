@@ -1,0 +1,577 @@
+# SPDX-License-Identifier: EUPL-1.2
+"""Pydantic v2 models of the elecciones29n MCP tools.
+
+Input models use strict constraints (lengths, patterns, enums, forbidden extra
+fields) so malformed arguments are rejected before any request is made.
+Output models are returned by the tools as-is: the MCP SDK publishes their JSON
+Schema as the tool 'outputSchema' and sends the instance as 'structuredContent'.
+Field values copied from the API (names, acronyms, alerts) stay in Spanish.
+"""
+
+from typing import Annotated, Literal, Optional, Union
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+# ---------------------------------------------------------------------------
+# Shared types
+# ---------------------------------------------------------------------------
+
+ChamberName = Literal["congreso", "senado"]
+DataSourceChoice = Literal["auto", "pro", "def"]
+DataSource = Literal["pro", "def"]
+
+# Special 'level' of elecciones29n_get_winners_map: every Senate constituency.
+CIRCUNSCRIPCIONES = "circunscripciones"
+
+# Accepted level names (Spanish and English, singular and plural) -> level number.
+LEVEL_ALIASES: dict[str, int] = {
+    "nacional": 1, "national": 1, "espana": 1, "pais": 1, "country": 1,
+    "comunidad": 20, "comunidades": 20, "comunidad autonoma": 20, "comunidades autonomas": 20,
+    "ccaa": 20, "region": 20, "regions": 20, "autonomous community": 20,
+    "autonomous communities": 20, "community": 20, "communities": 20,
+    "provincia": 30, "provincias": 30, "province": 30, "provinces": 30,
+    "isla": 70, "islas": 70, "island": 70, "islands": 70,
+    "municipio": 90, "municipios": 90, "municipality": 90, "municipalities": 90,
+    "ayuntamiento": 90, "town": 90, "city": 90,
+    "distrito": 100, "distritos": 100, "distrito municipal": 100, "district": 100,
+    "districts": 100,
+    "local": 110, "locales": 110, "local electoral": 110, "polling place": 110,
+    "polling places": 110,
+    "mesa": 150, "mesas": 150, "polling station": 150, "polling stations": 150,
+}
+_CIRCUNS_ALIASES = {"circunscripciones", "circunscripcion", "constituencies", "constituency"}
+_ACCENTS = str.maketrans("áéíóúüñ", "aeiouun")
+
+ScopeId = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, to_lower=True, pattern=r"^[0-9a-fA-F]{24}$"),
+]
+QueryTerm = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+LevelValue = Union[int, str]
+
+_SCOPE_ID_DESCRIPTION = (
+    "24-character hexadecimal scope identifier returned by 'elecciones29n_search_scopes' "
+    "(field 'scope_id') or by the 'parents'/'children' lists of a previous result. "
+    "España is '00000000000000000000000b'. Never build it yourself."
+)
+_CHAMBER_DESCRIPTION = (
+    "Chamber: 'congreso' (Congreso de los Diputados, default) or 'senado' (Senado)."
+)
+
+
+def parse_level(value: LevelValue, allow_circunscripciones: bool = False) -> Union[int, str]:
+    """Normalizes a level given as a number, a numeric string or a name.
+
+    Raises:
+        ValueError: With the list of valid names when the value is not recognized.
+    """
+    if isinstance(value, bool):
+        raise ValueError("level must be a number or a level name")
+    if isinstance(value, int):
+        if not 1 <= value <= 200:
+            raise ValueError("level number must be between 1 and 200 (e.g. 30 = province)")
+        return value
+    text = " ".join(str(value).strip().lower().split())
+    if text.isdigit():
+        return parse_level(int(text))
+    plain = text.translate(_ACCENTS)
+    if allow_circunscripciones and plain in _CIRCUNS_ALIASES:
+        return CIRCUNSCRIPCIONES
+    if plain in LEVEL_ALIASES:
+        return LEVEL_ALIASES[plain]
+    valid = "nacional (1), comunidad (20), provincia (30), isla (70), municipio (90), distrito (100), local (110)"
+    if allow_circunscripciones:
+        valid += ", circunscripciones (Senado constituencies)"
+    raise ValueError(f"unknown level '{value}'. Use a level number or one of: {valid}")
+
+
+class _InputModel(BaseModel):
+    """Base of the tool input models."""
+
+    model_config = ConfigDict(str_strip_whitespace=True, validate_assignment=True, extra="forbid")
+
+
+# ---------------------------------------------------------------------------
+# Input models
+# ---------------------------------------------------------------------------
+
+
+class SearchScopesInput(_InputModel):
+    """Parameters for finding territories (scopes) in the electoral nomenclator."""
+
+    queries: list[QueryTerm] = Field(
+        ...,
+        description=(
+            "Names or official territory codes of the territories to find (1 to 15 terms, searched in ONE call). "
+            "Matching ignores accents, case and word order; every word of a term must appear in "
+            "the name. Include alternative spellings and official names, e.g. "
+            "['Madrid', 'Comunidad de Madrid'], ['A Coruña', 'La Coruña', 'Coruña'], "
+            "['Alicante', 'Alacant']. A numeric term matches the official territory code exactly "
+            "('28' = province of Madrid, '28079' = city of Madrid)."
+        ),
+        min_length=1,
+        max_length=15,
+    )
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
+    level: Optional[LevelValue] = Field(
+        default=None,
+        description=(
+            "Optional level filter, as a number or a name: 1 'nacional', 20 'comunidad', "
+            "30 'provincia', 70 'isla', 90 'municipio', 100 'distrito', 110 'local'. "
+            "Use it to disambiguate homonyms (e.g. 'Madrid' as province vs municipality)."
+        ),
+    )
+    limit: int = Field(default=20, ge=1, le=100, description="Maximum number of scopes returned (1-100).")
+
+    @field_validator("level")
+    @classmethod
+    def _normalize_level(cls, value: Optional[LevelValue]) -> Optional[int]:
+        return None if value is None else parse_level(value)
+
+
+class GetScopeResultsInput(_InputModel):
+    """Parameters for reading the results of one territory."""
+
+    scope_id: ScopeId = Field(..., description=_SCOPE_ID_DESCRIPTION)
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
+    data_source: DataSourceChoice = Field(
+        default="auto",
+        description=(
+            "Which version of every figure to return: 'auto' (default, the source the official "
+            "website marks as active), 'pro' (provisional count of election night) or 'def' "
+            "(definitive count, published days later)."
+        ),
+    )
+    children_level: Optional[LevelValue] = Field(
+        default=None,
+        description=(
+            "Optional level of the child territories to summarize as well (number or name). It must "
+            "be one of the scope 'child_levels' returned by 'elecciones29n_search_scopes' "
+            "(e.g. 30 provinces of España, 90 municipalities of a province)."
+        ),
+    )
+    children_limit: int = Field(
+        default=60, ge=1, le=500, description="Maximum number of child summaries returned (1-500)."
+    )
+
+    @field_validator("children_level")
+    @classmethod
+    def _normalize_children_level(cls, value: Optional[LevelValue]) -> Optional[int]:
+        return None if value is None else parse_level(value)
+
+
+class GetWinnersMapInput(_InputModel):
+    """Parameters for reading the winning party of every child territory."""
+
+    scope_id: ScopeId = Field(..., description=_SCOPE_ID_DESCRIPTION)
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
+    level: LevelValue = Field(
+        ...,
+        description=(
+            "Level of the child territories (number or name), one of the scope 'child_levels' "
+            "(e.g. 30 'provincia' for España, 90 'municipio' for a province). For the Senado, "
+            "'circunscripciones' returns every Senate constituency (provinces and islands)."
+        ),
+    )
+    data_source: DataSourceChoice = Field(
+        default="auto",
+        description="'auto' (default, active source), 'pro' (provisional) or 'def' (definitive).",
+    )
+    limit: int = Field(default=200, ge=1, le=1000, description="Maximum number of territories returned (1-1000).")
+
+    @field_validator("level")
+    @classmethod
+    def _normalize_level(cls, value: LevelValue) -> Union[int, str]:
+        return parse_level(value, allow_circunscripciones=True)
+
+
+class ListPartiesInput(_InputModel):
+    """Parameters for listing the candidacies of the 29N call."""
+
+    chamber: ChamberName = Field(default="congreso", description=_CHAMBER_DESCRIPTION)
+    query: Optional[str] = Field(
+        default=None,
+        description=(
+            "Optional filter matched (ignoring accents and case) against the candidacy name and "
+            "acronym, e.g. 'psoe', 'sumar', 'compromis'. If omitted, every candidacy is returned."
+        ),
+        max_length=100,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Output models: shared pieces
+# ---------------------------------------------------------------------------
+
+
+class SourceAttribution(BaseModel):
+    """Where the figures come from. Always cite it when presenting results."""
+
+    publisher: str = Field(default="Ministerio del Interior (Gobierno de España)")
+    election: str = Field(default="Elecciones Generales 29 de noviembre de 2026")
+    website: str = Field(description="Official results website.")
+    official_url: str = Field(description="Page of the official website that shows this information.")
+    api_endpoints: list[str] = Field(default_factory=list, description="API URLs read to build this result.")
+    chamber: Optional[ChamberName] = Field(default=None)
+    call: str = Field(default="11-26", description="Election call code (MM-YY).")
+    data_source: Optional[DataSource] = Field(
+        default=None, description="'pro' provisional or 'def' definitive figures."
+    )
+    phase: Optional[int] = Field(default=None, description="Electoral phase when the data was read (0, 1 or 2).")
+    phase_label: Optional[str] = Field(default=None)
+    fetched_at: str = Field(description="UTC time (ISO 8601) when the server read the data.")
+
+
+class LevelInfo(BaseModel):
+    """A scope level number and its official name."""
+
+    level: int
+    label: str
+
+
+class ScopeRef(BaseModel):
+    """Compact reference to a territory (scope)."""
+
+    scope_id: str
+    code: Optional[str] = Field(default=None, description="Short official territory code (e.g. '28').")
+    name: str
+    level: int
+    level_label: str
+
+
+class PartyInfo(BaseModel):
+    """A candidacy of the 29N call."""
+
+    code: str = Field(description="Candidacy code used by the API.")
+    acronym: Optional[str] = Field(default=None, description="Acronym (siglas).")
+    name: Optional[str] = Field(default=None, description="Full name.")
+    color: Optional[str] = Field(default=None, description="Hexadecimal color used by the official website.")
+    group: Optional[str] = Field(default=None, description="Code of the group (agrupación) it aggregates into.")
+
+
+# ---------------------------------------------------------------------------
+# Status
+# ---------------------------------------------------------------------------
+
+
+class DataVersions(BaseModel):
+    """Versions announced by the website configuration."""
+
+    config: Optional[int] = None
+    nomenclator: Optional[int] = None
+    parties: Optional[int] = None
+
+
+class StatusOutput(BaseModel):
+    """Current state of the official results publication."""
+
+    phase: int = Field(description="0 constitution of polling stations, 1 turnout updates, 2 vote count.")
+    phase_label: str
+    turnout_update: Optional[int] = Field(default=None, description="Number of the latest turnout update (numeroDeAvance).")
+    is_open: Optional[bool] = Field(default=None, description="Whether the website is open to the public.")
+    active_data_source: DataSource = Field(description="'pro' provisional or 'def' definitive.")
+    active_data_source_label: str
+    polling_active: Optional[bool] = Field(default=None, description="Whether the website is refreshing data live.")
+    polling_interval_seconds: Optional[float] = None
+    alert: Optional[str] = Field(default=None, description="Active official alert message (Spanish), if any.")
+    scrutiny_records_available: Optional[bool] = Field(
+        default=None, description="Whether polling-station tally records are published."
+    )
+    versions: DataVersions
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Scope search
+# ---------------------------------------------------------------------------
+
+
+class ScopeMatch(BaseModel):
+    """A territory found in the nomenclator."""
+
+    scope_id: str = Field(description="Identifier to pass to the other tools.")
+    code: Optional[str] = None
+    name: str
+    level: int
+    level_label: str
+    parents: list[ScopeRef] = Field(default_factory=list, description="Enclosing territories, from the country down.")
+    child_levels: list[LevelInfo] = Field(
+        default_factory=list,
+        description="Levels accepted as 'children_level' / winners map 'level' for this scope.",
+    )
+    is_constituency: bool = Field(description="Whether it is an electoral constituency of this chamber.")
+    constituency_relation: str = Field(
+        description="'constituency', 'above' (contains constituencies), 'below' (inside one) or 'unrelated'."
+    )
+    matched_queries: list[str] = Field(default_factory=list)
+    official_url: str
+
+
+class SearchScopesOutput(BaseModel):
+    """Territories matching the search terms."""
+
+    chamber: ChamberName
+    queries: list[str]
+    level: Optional[int] = None
+    total_matches: int
+    truncated: bool
+    scopes: list[ScopeMatch]
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Scope results
+# ---------------------------------------------------------------------------
+
+
+class ScopeHeader(BaseModel):
+    """Identity and size of the territory."""
+
+    scope_id: str
+    code: Optional[str] = None
+    name: str
+    level: int
+    level_label: str
+    is_constituency: bool
+    polling_stations: Optional[int] = Field(default=None, description="Number of polling stations (mesas).")
+    census: Optional[int] = Field(default=None, description="Electoral census.")
+    parents: list[ScopeRef] = Field(default_factory=list)
+    child_levels: list[LevelInfo] = Field(default_factory=list)
+
+
+class ConstitutionInfo(BaseModel):
+    """Constitution (opening) of polling stations."""
+
+    updated_at: Optional[str] = None
+    polling_stations_open: Optional[int] = None
+    polling_stations_open_pct: Optional[float] = None
+    polling_stations_suspended: Optional[int] = None
+    polling_stations_suspended_pct: Optional[float] = None
+    census_open: Optional[int] = None
+    census_open_pct: Optional[float] = None
+    census_suspended: Optional[int] = None
+    census_suspended_pct: Optional[float] = None
+
+
+class PreviousTurnout(BaseModel):
+    """Turnout at the same time in the previous election and the change."""
+
+    call: Optional[str] = None
+    time: Optional[str] = None
+    votes: Optional[int] = None
+    turnout_pct: Optional[float] = None
+    delta_votes: Optional[int] = None
+    delta_turnout_pct: Optional[float] = None
+
+
+class TurnoutUpdate(BaseModel):
+    """One turnout update (avance)."""
+
+    order: Optional[int] = None
+    time: Optional[str] = Field(default=None, description="Local time of the update, e.g. '14:00'.")
+    published: bool = Field(description="False while this update has not been published yet (figures are 0).")
+    votes: Optional[int] = None
+    turnout_pct: Optional[float] = None
+    polling_stations_reporting: Optional[int] = None
+    polling_stations_reporting_pct: Optional[float] = None
+    electors_covered: Optional[int] = None
+    electors_covered_pct: Optional[float] = None
+    previous: Optional[PreviousTurnout] = None
+
+
+class TurnoutInfo(BaseModel):
+    """Turnout updates of the election day."""
+
+    updated_at: Optional[str] = None
+    updates: list[TurnoutUpdate] = Field(default_factory=list)
+    latest_published: Optional[TurnoutUpdate] = None
+
+
+class PartyComparison(BaseModel):
+    """The counterpart candidacy in the previous election and the change."""
+
+    call: Optional[str] = None
+    code: Optional[str] = None
+    acronym: Optional[str] = None
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    seats: Optional[int] = None
+    delta_votes: Optional[int] = None
+    delta_votes_pct: Optional[float] = None
+    delta_seats: Optional[int] = None
+
+
+class PartyResult(PartyInfo):
+    """Votes and seats of one candidacy."""
+
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    seats: Optional[int] = None
+    previous: Optional[PartyComparison] = None
+
+
+class CandidateResult(BaseModel):
+    """A Senate candidate."""
+
+    code: Optional[str] = None
+    name: str
+    party_code: Optional[str] = None
+    party_acronym: Optional[str] = None
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    elected: Optional[bool] = None
+    ballot_order: Optional[int] = None
+
+
+class CountTotals(BaseModel):
+    """Vote totals of a count."""
+
+    total_votes: Optional[int] = None
+    valid_votes: Optional[int] = None
+    valid_votes_pct: Optional[float] = None
+    party_votes: Optional[int] = None
+    party_votes_pct: Optional[float] = None
+    blank_votes: Optional[int] = None
+    blank_votes_pct: Optional[float] = None
+    null_votes: Optional[int] = None
+    null_votes_pct: Optional[float] = None
+    abstention: Optional[int] = None
+    abstention_pct: Optional[float] = None
+    turnout_pct: Optional[float] = None
+
+
+class PreviousCount(CountTotals):
+    """Final totals of the previous election in the same territory."""
+
+    call: Optional[str] = None
+
+
+class CountInfo(CountTotals):
+    """Vote count (scrutiny) of the territory."""
+
+    started: bool = Field(description="False until the first counted polling stations are published.")
+    updated_at: Optional[str] = None
+    seats_at_stake: Optional[int] = Field(default=None, description="Seats elected in this territory (cargos).")
+    polling_stations_counted: Optional[int] = None
+    counted_pct: Optional[float] = Field(default=None, description="Percentage of polling stations counted.")
+    census_counted: Optional[int] = None
+    census_counted_pct: Optional[float] = None
+    parties: list[PartyResult] = Field(default_factory=list, description="Sorted by seats, then votes.")
+    candidates: list[CandidateResult] = Field(default_factory=list, description="Senate candidates (Senado only).")
+    previous: Optional[PreviousCount] = None
+    change_vs_previous: Optional[CountTotals] = Field(
+        default=None, description="Difference with the previous election (current minus previous)."
+    )
+
+
+class PartyBrief(PartyInfo):
+    """Leading or winning candidacy of a territory."""
+
+    votes: Optional[int] = None
+    votes_pct: Optional[float] = None
+    seats: Optional[int] = None
+
+
+class ChildSummary(BaseModel):
+    """Compact summary of a child territory."""
+
+    scope_id: str
+    code: Optional[str] = None
+    name: str
+    level: int
+    level_label: str
+    is_constituency: Optional[bool] = None
+    polling_stations_open_pct: Optional[float] = None
+    latest_turnout_time: Optional[str] = None
+    latest_turnout_pct: Optional[float] = None
+    previous_turnout_pct: Optional[float] = None
+    seats_at_stake: Optional[int] = None
+    counted_pct: Optional[float] = None
+    turnout_pct: Optional[float] = None
+    total_votes: Optional[int] = None
+    leading_party: Optional[PartyBrief] = None
+
+
+class ScopeResultsOutput(BaseModel):
+    """Results of one territory for the current phase."""
+
+    chamber: ChamberName
+    phase: int
+    phase_label: str
+    data_source: DataSource
+    scope: ScopeHeader
+    constitution: Optional[ConstitutionInfo] = None
+    turnout: Optional[TurnoutInfo] = None
+    count: Optional[CountInfo] = None
+    children_level: Optional[LevelInfo] = None
+    children_total: Optional[int] = None
+    children_truncated: bool = False
+    children: list[ChildSummary] = Field(default_factory=list)
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Winners map
+# ---------------------------------------------------------------------------
+
+
+class WinnerEntry(BaseModel):
+    """Winning candidacy of one child territory."""
+
+    scope_id: str
+    code: Optional[str] = None
+    name: str
+    level: int
+    level_label: str
+    winner: Optional[PartyBrief] = Field(default=None, description="None until votes are counted.")
+    winner_seats: Optional[int] = None
+    seats_at_stake: Optional[int] = None
+    counted_pct: Optional[float] = Field(default=None, description="Percentage of the census already counted.")
+    turnout_pct: Optional[float] = None
+    tied_by_votes: Optional[int] = Field(default=None, description="Number of candidacies tied in votes, if reported.")
+
+
+class WinnerTally(PartyInfo):
+    """Territories won (and their seats) by one candidacy."""
+
+    territories_won: int
+    seats: int
+
+
+class WinnersMapOutput(BaseModel):
+    """Winning party of every child territory."""
+
+    chamber: ChamberName
+    phase: int
+    phase_label: str
+    data_source: DataSource
+    scope: ScopeRef
+    level: Union[int, str]
+    level_label: str
+    count_started: bool
+    total: int
+    truncated: bool
+    territories: list[WinnerEntry] = Field(default_factory=list)
+    tally: list[WinnerTally] = Field(default_factory=list, description="Territories won per candidacy.")
+    next_step: str
+    source: SourceAttribution
+
+
+# ---------------------------------------------------------------------------
+# Parties
+# ---------------------------------------------------------------------------
+
+
+class ListPartiesOutput(BaseModel):
+    """Candidacies of the 29N call."""
+
+    chamber: ChamberName
+    call: str
+    query: Optional[str] = None
+    total: int
+    parties: list[PartyInfo]
+    next_step: str
+    source: SourceAttribution

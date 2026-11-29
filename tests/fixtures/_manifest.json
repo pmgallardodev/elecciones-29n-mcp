@@ -1,0 +1,18 @@
+{
+  "fetched_at_utc": "2026-11-29T17:00Z",
+  "origin": "https://resultados.29neleccionesgenerales.com",
+  "note": "Trimmed live responses: arrays cut to 4 items; nomenclator is a re-indexed self-consistent subset; topojson keeps 2 geometries with re-indexed arcs.",
+  "files": {
+    "config_web.json": "/backend-difu/web/getConfig",
+    "nomenclator.json": "/backend-difu/nomenclator/getNomenclator",
+    "partidos_color_agrup.json": "/backend-difu/nomenclator/getPartidosColorAgrup",
+    "scope_day_nacional_nomap.json": "/backend-difu/scope/data/getScopeData/00000000000000000000000b/1/2/0/0",
+    "scope_day_nacional_map30.json": "/backend-difu/scope/data/getScopeData/00000000000000000000000b/1/2/0/1/30",
+    "scope_day_provincia_map90.json": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/1/2/0/1/90",
+    "scope_night_nacional_nomap.json": "/backend-difu/scope/data/getScopeData/00000000000000000000000b/1/2/1/0",
+    "scope_night_top_ganadores_map30.json": "/backend-difu/scope/data/getScopeDataTopPartidosGanadores/00000000000000000000000b/1/2/1/1/30",
+    "scope_night_senado_circuns.json": "/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/00000000000000000000000b/2/3/1/1",
+    "scope_night_municipio_nomap.json": "/backend-difu/scope/data/getScopeData/0000000000000000002ad8b6/1/2/1/0",
+    "scope_night_senado_provincia_nomap.json": "/backend-difu/scope/data/getScopeData/000000000000000000000b0e/2/3/1/0"
+  }
+}
