@@ -26,18 +26,26 @@ The server is **stateless**: chain the tools by passing the `scope_id` values th
 2. **`elecciones29n_search_scopes`** — find the territory the user asks about (country, region,
    province, island, municipality, municipal district, polling place with `level=110`...) by name
    or official territory code. Pass several spellings in one call (`["Madrid", "Comunidad de
-   Madrid"]`). Use the returned `scope_id`.
+   Madrid"]`). Use the returned `scope_id`. Polling places hang from municipalities only (not from
+   municipal districts): a municipality reports `polling_places`, and `parent_scope_id=<its scope_id>`
+   with `level=110` (queries optional) lists them.
 3. **`elecciones29n_get_scope_results`** — results for one `scope_id`: constitution of polling
    stations, turnout updates (with the 2023 comparison), and — once counting has started —
    vote totals, parties (votes, %, seats, change vs 2023) and, for the Senado, candidates.
+   Give `count.census_counted_pct` (share of the census counted, the website "Totalizado") as the
+   headline percentage counted; `count.counted_pct` (share of polling stations) is secondary.
+   In Congreso provinces `count.last_seat` gives the duel for the last seat: `holder`, the closest
+   `challenger` and the votes and points it lacks (`challenger_votes_short`, `challenger_pct_short`);
+   it is `null` where the website does not publish it. The website does not publish results per
+   polling place (level 110): the tool answers with an error (HTTP 403, not a User-Agent problem);
+   use `elecciones29n_get_polling_stations`, the tally sheets and the municipality results instead.
    Use `children_level` (one of the scope's `child_levels`) to also get a compact summary of
    every child territory. During the count, constitution and turnout come from the election-day
    snapshot. Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published.
 4. **`elecciones29n_get_winners_map`** — the winning party (and its seats) of every child
    territory of a scope: e.g. the winner in each province of Spain. For the Senado, pass
    `level="circunscripciones"` on España to get every Senate constituency. Read `winner_basis`:
-   `official` (marked by the website), `inferred_leader` (only leading so far), `tie` (the two
-   best candidacies are level), `no_party_data` (counting started but no candidacy figures yet) or
+   `official` (marked by the website), `inferred_leader` (only leading so far), `tie` (the website marks a tie by seats, as it shows "Empate": `tied_by_seats` of 2 or more, or the winner marker `0` with the two best candidacies level in seats; also when the two best rows are equal in seats and votes), `no_party_data` (counting started but no candidacy figures yet) or
    `not_started`; say which one applies. Report no winner for `tie`, `no_party_data` and
    `not_started`. Children summaries use the same decision in `leader_basis`.
 5. **`elecciones29n_list_parties`** — candidacies of the 29N call (name, acronym, color), useful to
@@ -92,7 +100,7 @@ source the website marks as active. State which one you used (it is in `source.d
 ### Previous election
 Comparisons refer to the previous general election (call `07-23`, 23 July 2023). The 2023
 baseline is always the definitive count; the current figures and the deltas use the selected
-source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas. A Senate candidate's `elected` is `null` until the selected source has started counting.
+source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas (`withdrawn_previous`). The Senado payloads pair no 29N candidacy with its 2023 counterpart, so their 2023 candidacies come in `previous_unpaired` (2023 figures, no deltas): do not call them withdrawn nor match them by name. A Senate candidate's `elected` is `null` until the selected source has started counting.
 
 ---
 
@@ -100,7 +108,8 @@ source. Every baseline carries `baseline_source: "def"`; turnout baselines also 
 
 Every result contains a `source` object. Always tell the user:
 - that the figures come from the Ministerio del Interior results website,
-- the `official_url` of the territory view,
+- the `official_url` of the territory view (polling places have none: their source page is the
+  municipality's),
 - the data source used (`pro` provisional / `def` definitive) and the phase,
 - the time the data was retrieved from the website (`fetched_at`) when the count is still in progress.
 

@@ -79,7 +79,7 @@ Every figure exists in two versions. Choose one with `data_source`.
 
 The source used is always returned in `data_source` and in `source.data_source`. Previous-election
 figures (the `07-23` baseline of totals, turnout and party comparisons) are always the definitive
-count, as the official website shows them; current figures and their deltas use the selected source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas. A Senate candidate's `elected` is `null` until the selected source has started counting.
+count, as the official website shows them; current figures and their deltas use the selected source. Every baseline carries `baseline_source: "def"`; turnout baselines also carry `provisional_turnout_pct`, the 2023 election-night figure, which is the like-for-like comparison for tonight's provisional turnout (the definitive one includes voters abroad). When several 2023 candidacies map to one 29N candidacy their figures are summed (`codes` lists them); candidacies that do not run again have no deltas (`withdrawn_previous`). The Senado payloads pair no 29N candidacy with its 2023 counterpart, so their 2023 candidacies come in `previous_unpaired` (2023 figures, no deltas, not known to be withdrawn): do not match them by name. A row with code `9999` that no catalogued candidacy carries is ignored. A Senate candidate's `elected` is `null` until the selected source has started counting.
 
 ## Levels
 
@@ -93,7 +93,7 @@ Give a level as a number or as a name, in Spanish or English (accents and case a
 | 70 | ISLA | `isla`, `island` | Islands; in the Senado, most of them are constituencies. |
 | 90 | MUNICIPIO | `municipio`, `municipality`, `ayuntamiento`, `city`, `town` | |
 | 100 | DISTRITO MUNICIPAL | `distrito`, `distrito municipal`, `district` | Districts of the larger municipalities. |
-| 110 | LOCAL | `local`, `local electoral`, `polling place` | Polling places (buildings): input of `elecciones29n_get_polling_stations`. |
+| 110 | LOCAL | `local`, `local electoral`, `polling place` | Polling places (buildings): input of `elecciones29n_get_polling_stations`. They hang from municipalities only (not from districts): list them with `elecciones29n_search_scopes` `parent_scope_id=<municipality scope_id>` and `level=110`; a municipality reports how many it has in `polling_places`. The website publishes no results and no page per polling place (`official_url` is `null`). |
 | 150 | MESA | `mesa`, `polling station` | Individual polling stations: listed by code with `elecciones29n_get_polling_stations`, not searchable as scopes. |
 
 - `child_levels` of a scope lists the levels you can request below it: `children_level` in
@@ -120,7 +120,7 @@ below were returned by the live website on 29 November 2026.
 | C.C. Casa del Reloj-Nave de Terneras (polling place, Madrid) | `0000000000001989a8ff0c76` | `28079036501` | 110 local | none |
 
 Searching `Madrid` returns the three Madrid scopes above (and other municipalities whose name contains *Madrid*); read
-`level` and `parents` to choose the right one, or filter with `level`.
+`level` and `parents` to choose the right one, or filter with `level`. To list the polling places of the city of Madrid, search with `parent_scope_id="0000000000000000002ad8b6"` and `level=110`.
 
 ## Polling station codes
 
@@ -164,7 +164,7 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | `/backend-difu/web/getConfig` | Every tool (phase, data source, versions). |
 | `/backend-difu/nomenclator/getNomenclator` | Territory search and validation (cached). |
 | `/backend-difu/nomenclator/getPartidosColorAgrup` | Candidacy names, acronyms and colors (cached). |
-| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{moment}/0` | Results of one territory (day data in phases 0 and 1, night data in phase 2). During the count, the day copy (`/1/2/0/0`) also supplies constitution and turnout. |
+| `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/{moment}/0` | Results of one territory (day data in phases 0 and 1, night data in phase 2). During the count, the day copy (`/1/2/0/0`) also supplies constitution and turnout. Polling places (level 110) answer HTTP 403, day and night, also to the website itself: the website does not publish results per polling place. |
 | `/backend-difu/scope/data/getScopeData/{scope_id}/{order}/{elec}/0/1/{level}` | Results plus child summaries in phases 0 and 1. |
 | `/backend-difu/scope/data/getScopeDataTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1/{level}` | Winners map, and results plus child summaries during the count (the route the website uses). |
 | `/backend-difu/scope/data/getScopeDataCircunsTopPartidosGanadores/{scope_id}/{order}/{elec}/1/1` | Winners map of the Senate constituencies (España only). |
@@ -183,10 +183,12 @@ The server reads these public endpoints of the website (all `GET`, same origin).
 | **Polling place** (*local electoral*) | The building that hosts one or more polling stations (level 110). |
 | **Constitution** (*constitución de mesas*) | The opening of the polling stations in the morning (phase 0). |
 | **Turnout update** (*avance de participación*) | Turnout published during the day, at 14:00 and 18:00 (phase 1). |
-| **Count** (*escrutinio*) | The counting of votes after polls close (phase 2; first results usually from 21:00 peninsular time). In `count`, `counted_pct` is the share of polling stations counted and `census_counted_pct` the share of the census counted; children and winners map entries report `census_counted_pct` (and `polling_stations_counted_pct` when the map includes it). Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published. |
+| **Count** (*escrutinio*) | The counting of votes after polls close (phase 2; first results usually from 21:00 peninsular time). In `count`, `census_counted_pct` is the share of the census counted, the headline figure of the website ("Totalizado"), and `counted_pct` the share of polling stations counted (secondary; it runs ahead early in the night); children and winners map entries report `census_counted_pct` (and `polling_stations_counted_pct` when the map includes it). Day maps also give each child its `census` and `polling_stations`; night children are percentage-only (those fields are `null`): never average child percentages or turn them into absolute figures to rebuild a parent result. When a territory payload carries `showEscrutinio: false`, `website_shows_count` is `false` and `count_published` stays `false`: the official website does not display that count, so do not present it as published. |
 | **Tally sheet** (*acta de escrutinio*) | The scanned record that each polling station signs after counting; served as a resource (PDF, or the image type reported in `mime_type`). |
-| **Winner basis** (`winner_basis`) | `official` (marked by the website), `inferred_leader` (most seats, then votes), `tie` (two best rows equal in seats and votes), `no_party_data` (counting started, no candidacy rows yet) or `not_started`. Children summaries report the same decision as `leader_basis`. |
-| **Withdrawn candidacy** (`withdrawn_previous`) | A 2023 candidacy with no counterpart running in 29N (the API marks it with code `00`). |
+| **Winner basis** (`winner_basis`) | `official` (marked by the website), `inferred_leader` (most seats, then votes), `tie` (the website marks a tie by seats, as it shows "Empate": `tied_by_seats` of 2 or more, or the winner marker `0` with the two best candidacies level in seats; also when the two best rows are equal in seats and votes), `no_party_data` (counting started, no candidacy rows yet) or `not_started`. Children summaries report the same decision as `leader_basis`. |
+| **Withdrawn candidacy** (`withdrawn_previous`) | A 2023 candidacy with no counterpart running in 29N (the API marks it with code `00`), when the payload pairs current candidacies with 2023 (Congreso). |
+| **Unpaired 2023 candidacy** (`previous_unpaired`) | A 2023 candidacy of a payload that pairs none with 29N (Senado): 2023 figures only, not known to be withdrawn. |
+| **Last seat** (`last_seat`) | Duel for the last seat of a Congreso province: the `holder`, the closest `challenger` and the votes (`challenger_votes_short`) and points (`challenger_pct_short`) it lacks. |
 | **Seats at stake** (*cargos*) | Seats elected in a constituency (`seats_at_stake`). |
 | **Candidacy** (*candidatura*) | A party, federation or coalition on the ballot, with its `code`, `acronym` (*siglas*), `name` and `color`. |
 | **Group** (*agrupación*) | Code that joins candidacies running under different names in different territories. |
